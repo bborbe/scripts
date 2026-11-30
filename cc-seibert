@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Claude in the Brogrammers Obsidian vault (Seibert context),
+# Launch Claude in the Seibert Obsidian vault (default: seibert-personal),
 # routed through claude-code-router on 127.0.0.1:8788. The router
 # decides per-request which backend to forward to based on the `model`
 # field — defaults to claude-opus-4-7 (subscription); switch
@@ -26,6 +26,11 @@ export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 # others vanish. The pin keeps the launcher authoritative over ambient state.
 export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-seibert"
+# Bind the supervisor to the SEIBERT-family daemon on 18091. The private daemon on
+# 18090 refuses every seibert-vault row with `vault-mismatch`, and supervisor scripts
+# default SUPERVISOR_WRAPPER_URL to 18090 — so both the MCP tool (mcp-seibert-*.json)
+# and the wrapper reach must point here.
+export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18091}"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 export ANTHROPIC_DEFAULT_FABLE_MODEL="deepseek-v4-flash-ultra[1m]"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="deepseek-v4-flash-max[1m]"
