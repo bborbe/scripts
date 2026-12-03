@@ -29,8 +29,8 @@ export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 export ANTHROPIC_DEFAULT_FABLE_MODEL="gpt-6.2-astra[1m]"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="gpt-6.2-sol[1m]"
-export ANTHROPIC_DEFAULT_SONNET_MODEL="gpt-6.1-terra[1m]" # gpt-6.2-terra: not supported for ChatGPT accounts (2026-12-03)
-export ANTHROPIC_DEFAULT_HAIKU_MODEL="gpt-6.1-terra[1m]"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="gpt-6.1-terra[1m]" # newest terra (no 6.2-terra)
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="gpt-6-luna[1m]"   # newest luna
 export EFFORT_LEVEL="${EFFORT_LEVEL:-low}" # low, medium, high, xhigh
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
 
