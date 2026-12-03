@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Launch Claude in the Personal Obsidian vault, routed through
-# claude-code-router on 127.0.0.1:8788, with gpt-6.2-astra as the default
+# claude-code-router on 127.0.0.1:8788, with gpt-6.2-sol (opus tier) as the default
 # model. The router's `openai-codex` provider (`type: codex`) translates
 # `gpt-*` requests to the ChatGPT-subscription Codex backend, using the OAuth
 # credential from `claude-code-router codex-login`. Aliases: codex/astra/sol/
@@ -27,10 +27,10 @@ export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
-export ANTHROPIC_DEFAULT_FABLE_MODEL="gpt-6.2-astra"
-export ANTHROPIC_DEFAULT_OPUS_MODEL="gpt-6.2-astra"
-export ANTHROPIC_DEFAULT_SONNET_MODEL="gpt-6.2-sol"
-export ANTHROPIC_DEFAULT_HAIKU_MODEL="gpt-6-luna"
+export ANTHROPIC_DEFAULT_FABLE_MODEL="gpt-6.2-astra[1m]"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="gpt-6.2-sol[1m]"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="gpt-6.1-terra[1m]" # gpt-6.2-terra: not supported for ChatGPT accounts (2026-12-03)
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="gpt-6.1-terra[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-low}" # low, medium, high, xhigh
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
 
