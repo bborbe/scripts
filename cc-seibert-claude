@@ -34,6 +34,7 @@ export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18091}
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-low}" # low, medium, high, xhigh
+export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
 
 OBSIDIAN_VAULT="${OBSIDIAN_VAULT:-$HOME/Documents/Obsidian/seibert-personal}"
