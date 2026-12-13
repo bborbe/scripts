@@ -27,6 +27,8 @@ export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
 export TEAMVAULT_CONFIG="${TEAMVAULT_CONFIG_PERSONAL:-$HOME/.config/teamvault-cli/config.json}"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
+# Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
+export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
 export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-low}" # low, medium, high, xhigh
 export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
