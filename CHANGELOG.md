@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- feat: add `sign-and-install.sh` — build a bborbe Go main package into a staging dir, sign it with the stable local code-signing identity (`DEV_SIGN_ID`), verify the certificate-keyed designated requirement, and only then move it over the live copy in `~/.local/bin`. A plain `go build` is ad-hoc signed, so its TCC identity is a per-build `cdhash` and every rebuild drops the binary's Documents / Full Disk Access grant; a fixed identity and identifier make one grant hold across rebuilds. The guard exits non-zero, leaving the previous binary in place, when the identity is unset or absent from the login keychain.
+- feat: add `sign-and-install.sh` — build a bborbe Go main package into a staging dir, sign it with the stable local code-signing identity (`DEV_SIGN_ID`), verify the certificate-keyed designated requirement, and only then move it over the live copy in `$HOME/.local/bin`. A plain `go build` is ad-hoc signed, so its TCC identity is a per-build `cdhash` and every rebuild drops the binary's Documents / Full Disk Access grant; a fixed identity and identifier make one grant hold across rebuilds. The guard exits non-zero, leaving the previous binary in place, when the identity is unset or absent from the login keychain.
 
 ## v0.21.0
 

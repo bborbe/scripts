@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # sign-and-install — build a bborbe Go main package into a staging dir, sign it
 # with the stable local code-signing identity, verify the signature, and only
-# then move it over the live copy in ~/.local/bin.
+# then move it over the live copy in $HOME/.local/bin.
 #
 # Why: a plain `go build` / `go install` output is ad-hoc signed, so its TCC
 # designated requirement is the per-build cdhash and every rebuild is a new app
@@ -14,11 +14,11 @@
 #   sign-and-install.sh ./cmd/claude-wrapper claude-wrapper-dev de.bborbe.claude-wrapper.dev
 #
 # Env: DEV_SIGN_ID — 40-char fingerprint of the local code-signing identity.
-#   security find-identity -v -p codesigning ~/Library/Keychains/login.keychain-db
+#   security find-identity -v -p codesigning "$HOME/Library/Keychains/login.keychain-db"
 #
 # The previous binary stays in place unless the new one builds, signs and
 # verifies; a failed run never leaves an unsigned binary for the next start.
-# A later plain `go install` into ~/.local/bin replaces the signature.
+# A later plain `go install` into $HOME/.local/bin replaces the signature.
 
 set -euo pipefail
 
