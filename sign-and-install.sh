@@ -34,16 +34,18 @@ main_pkg=$1
 bin_name=$2
 identifier=$3
 
-# Guard: the identity must be named and present in the login keychain. Without
-# it the build would be signed ad-hoc (or not at all) and silently reproduce
-# the very defect this helper exists to fix.
+# Guard: the identity must be named and present as a VALID identity in the login
+# keychain. Without it the build would be signed ad-hoc (or not at all) and
+# silently reproduce the very defect this helper exists to fix. `-v` lists only
+# valid identities, so an untrusted certificate (CSSMERR_TP_NOT_TRUSTED) does not
+# pass the check.
 if [ -z "${DEV_SIGN_ID:-}" ]; then
   err "DEV_SIGN_ID is not set — set it to the local code-signing identity fingerprint"
   exit 1
 fi
-if ! security find-identity -p codesigning "$HOME/Library/Keychains/login.keychain-db" \
-     | grep -qF "\"${DEV_SIGN_ID}\""; then
-  err "identity ${DEV_SIGN_ID} not found in the login keychain (create it or fix DEV_SIGN_ID); previous binary left in place"
+if ! security find-identity -v -p codesigning "$HOME/Library/Keychains/login.keychain-db" \
+     | grep -qF "${DEV_SIGN_ID}"; then
+  err "identity ${DEV_SIGN_ID} not found as a valid code-signing identity in the login keychain (create it or fix DEV_SIGN_ID); previous binary left in place"
   exit 1
 fi
 
