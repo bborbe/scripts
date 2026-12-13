@@ -47,3 +47,33 @@ done
 PATH=$(IFS=':'; printf '%s' "${_cc_kept[*]}")
 export PATH
 unset _cc_path_dirs _cc_kept _cc_dir
+
+# Homebrew must win. KEEP THIS BLOCK LAST — after every prepend and every filter
+# above, or a later write re-orders the PATH again.
+#
+# The loop above prepends in list order, so its LAST entry (~/.local/bin) ends up
+# FIRST. On 2026-12-13 a stale hand-built ~/.local/bin/claude-wrapper shadowed the
+# Homebrew cask that way, exec'd scripts/answer-reach.py — which commit 491d0b2ce
+# had deleted that morning — and failed silently, so a manager's wrapper
+# answer-reach went stale and every headless spawn was refused with
+# `reason: answer-path`. The stale binary was the symptom; the order was the cause.
+#
+# Prepend, then dedupe keeping the FIRST occurrence: that puts Homebrew first and
+# drops the duplicates the prepends above leave behind. bash has no `typeset -U`,
+# hence the manual pass.
+PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+_cc_path_dirs=()
+IFS=':' read -r -a _cc_path_dirs <<< "$PATH"
+_cc_kept=()
+_cc_kept_joined=""
+for _cc_dir in "${_cc_path_dirs[@]}"; do
+	[ -n "$_cc_dir" ] || continue
+	case ":${_cc_kept_joined}:" in
+	*":$_cc_dir:"*) continue ;;
+	esac
+	_cc_kept+=("$_cc_dir")
+	_cc_kept_joined="${_cc_kept_joined:+$_cc_kept_joined:}$_cc_dir"
+done
+PATH="$_cc_kept_joined"
+export PATH
+unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
