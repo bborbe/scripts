@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.22.1
 
 - fix: `cc-env.sh` puts `/opt/homebrew/bin` and `/opt/homebrew/sbin` first on the PATH, then dedupes keeping the first occurrence. The prepend loop runs in list order, so its last entry (`~/.local/bin`) ended up **first** — and on 2026-12-13 a stale hand-built `~/.local/bin/claude-wrapper` shadowed the Homebrew cask that way. It exec'd `scripts/answer-reach.py`, which commit `491d0b2ce` had deleted that morning, and failed silently: a manager's wrapper answer-reach went stale and every headless spawn was refused with `reason: answer-path`. The stale binary was the symptom; the PATH order was the cause. Verified with `env -i HOME="$HOME" PATH=/usr/bin:/bin bash -c 'source cc-env.sh; echo $PATH'` → Homebrew at #1 and #2, `~/.local/bin` at #3, no duplicates.
 
