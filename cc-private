@@ -27,6 +27,8 @@ export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
+# Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
+export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
 export ANTHROPIC_DEFAULT_FABLE_MODEL="deepseek-v4-flash-ultra[1m]"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="deepseek-v4-flash-max[1m]"
 export ANTHROPIC_DEFAULT_SONNET_MODEL="deepseek-v4-flash[1m]"

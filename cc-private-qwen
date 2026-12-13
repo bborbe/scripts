@@ -28,6 +28,8 @@ export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export CLAUDE_CODE_ATTRIBUTION_HEADER="0"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
+# Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
+export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
 #export ANTHROPIC_MODEL="qwen3.6:35b-a3b-coding-nvfp4"
 #export ANTHROPIC_MODEL="qwen3.6:35b-a3b-mxfp8"
 export ANTHROPIC_MODEL="qwen3.8:27b-mlx"
