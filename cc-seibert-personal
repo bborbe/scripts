@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Launch Claude in the seibert-personal Obsidian vault (Seibert context).
+#
+# Thin wrapper, deliberately: the real launcher is its sibling cc-seibert-deepseek,
+# resolved from this script's own directory like cc-env.sh. This wrapper pins the launcher's own documented override (OBSIDIAN_VAULT) to seibert-personal
+# instead of bypassing it, so model, router, MCP config and permission mode stay
+# whatever the launcher decides, and a spawn lands in the vault that owns its task.
+#
+# OBSIDIAN_VAULT is the variable the cc-seibert* launchers read. OBSIDIAN_BROGRAMMERS
+# is a different one — cc-assistant-bro / cc-assistant-data read it as the Brogrammers
+# path — so setting it here would both do nothing and mispoint those launchers.
+#
+# Referenced from vault-cli config as seibert-personal's worker_launcher, so
+# /supervisor:open spawns a worker into the vault that owns its task.
+
+set -euo pipefail
+
+SEIBERT_PERSONAL="${SEIBERT_PERSONAL:-$HOME/Documents/Obsidian/seibert-personal}"
+CC_SEIBERT_DEEPSEEK="${CC_SEIBERT_DEEPSEEK:-$(dirname "${BASH_SOURCE[0]}")/cc-seibert-deepseek}"
+
+exec env OBSIDIAN_VAULT="$SEIBERT_PERSONAL" "$CC_SEIBERT_DEEPSEEK" "$@"
