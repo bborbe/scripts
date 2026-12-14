@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-# Opus at high effort: the private Claude launcher with CC_EFFORT raised.
-# A caller-supplied CC_EFFORT still wins, so this only changes the default.
-export CC_EFFORT="${CC_EFFORT:-high}"
-exec "$(dirname "${BASH_SOURCE[0]}")/cc-private-claude" "$@"
