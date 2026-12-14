@@ -43,8 +43,14 @@ export ANTHROPIC_DEFAULT_SONNET_MODEL="deepseek-v4-flash[1m]"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="deepseek-v4-flash[1m]"
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
 export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
-export EFFORT_LEVEL="${EFFORT_LEVEL:-high}" # low, medium, high, xhigh
-export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
+# value after `:-` is this launcher's default.
+cc_model="${CC_MODEL:-${ANTHROPIC_DEFAULT_OPUS_MODEL}}"
+cc_effort="${CC_EFFORT:-high}" # low, medium, high, xhigh
+cc_permission_mode="${CC_PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Consumed here: never let them leak into sessions this one starts. The pre-CC_* names are
+# no longer read, only scrubbed, so a value inherited from an older launcher cannot reach a child.
+unset CC_MODEL CC_EFFORT CC_PERMISSION_MODE EFFORT_LEVEL PERMISSION_MODE
 
 OBSIDIAN_VAULT="${OBSIDIAN_VAULT:-$HOME/Documents/Obsidian/seibert-personal}"
 OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/Documents/Obsidian}"
@@ -60,11 +66,11 @@ unset CLAUDE_CODE_CHILD_SESSION
 # name (measured 3x 2026-09-14: ae186815, f4c8fd2d, a4de4005). No-op on a plain launch.
 unset CLAUDE_CODE_SESSION_ID
 export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
-claude \
+exec claude \
 --settings '{"theme":"custom:work-green"}' \
---model "${ANTHROPIC_DEFAULT_OPUS_MODEL}" \
---effort "${EFFORT_LEVEL}" \
---permission-mode "${PERMISSION_MODE}" \
+--model "${cc_model}" \
+--effort "${cc_effort}" \
+--permission-mode "${cc_permission_mode}" \
 --mcp-config="$HOME/.claude/mcp-seibert-personal.json" \
 --strict-mcp-config \
 --add-dir="$OBSIDIAN_ROOT" \
