@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.22.2
 
 - fix: every `cc-private*` launcher pins `SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090` explicitly, so a value inherited from an enclosing shell cannot leak into a private session. Measured 2026-12-07/14: the only setters of that variable on this machine are `cc-seibert`, `cc-seibert-claude` and `cc-seibert-deepseek`, each defaulting to `18091`; `cc-private*` set nothing, so a private-personal manager opened from a seibert-sourced shell carried `18091` — a port nothing listens on — and its wrapper answer-reach was never written. `claude-wrapper manager-liveness --arm` then recorded no reach and every headless spawn that manager attempted was refused, with no error in the manager's own round. The private family's daemon is `18090` (`de.bborbe.claude-wrapper`); the pin is unconditional, never `${…:-…}`, so ambient state cannot win. `cc-private-tunnel` needs no line of its own — it delegates to `cc-private`. The `cc-seibert*` default itself (18091 against a comment saying 18090) is a separate seibert-domain defect, left untouched here.
 
