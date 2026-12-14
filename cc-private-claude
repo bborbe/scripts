@@ -31,13 +31,13 @@ export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
 export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
 # Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
-# value after `:-` is this launcher's default. EFFORT_LEVEL / PERMISSION_MODE are the
-# pre-CC_* names, honoured for one release.
+# value after `:-` is this launcher's default.
 cc_model="${CC_MODEL:-${ANTHROPIC_MODEL}}"
-cc_effort="${CC_EFFORT:-${EFFORT_LEVEL:-low}}" # low, medium, high, xhigh
+cc_effort="${CC_EFFORT:-low}" # low, medium, high, xhigh
 export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
-cc_permission_mode="${CC_PERMISSION_MODE:-${PERMISSION_MODE:-auto}}" # acceptEdits, auto
-# Consumed here: never let them leak into sessions this one starts.
+cc_permission_mode="${CC_PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Consumed here: never let them leak into sessions this one starts. The pre-CC_* names are
+# no longer read, only scrubbed, so a value inherited from an older launcher cannot reach a child.
 unset CC_MODEL CC_EFFORT CC_PERMISSION_MODE EFFORT_LEVEL PERMISSION_MODE
 
 OBSIDIAN_PERSONAL="${OBSIDIAN_PERSONAL:-$HOME/Documents/Obsidian/private-personal}"
