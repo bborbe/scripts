@@ -38,6 +38,8 @@ unset _cc_caller_key
 # Drop inherited model overrides (a parent session launched on another backend exports these):
 # they would rewrite claude-opus-5-5 to that backend's model before the router sees it.
 unset ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL ANTHROPIC_DEFAULT_FABLE_MODEL
+# Scrub inherited Anthropic credentials: the caller key above is the only auth this session sends.
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 # Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
 export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
 export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
@@ -100,7 +102,8 @@ if [ -z "${SESSION_EXIT_RECORD:-}" ]; then
 	fi
 fi
 
-exec claude \
+# claude stays a child of this shell (never exec) so the EXIT trap above can record the session end.
+claude \
 --settings '{"theme":"custom:private-blue"}' \
 --model "${cc_model}" \
 --effort "${cc_effort}" \
