@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- chore: rename `com.bborbe.orbstack-nice.plist` to `com.github.bborbe.orbstack-nice.plist` and its launchd label to `com.github.bborbe.orbstack-nice`
+
 ## v0.23.0
 
 - feat: `cc-private`, `cc-private-deepseek`, `cc-private-claude`, `cc-seibert`, `cc-seibert-claude` and `cc-seibert-deepseek` take one consistent set of per-session overrides — `CC_MODEL` (main model), `CC_EFFORT`, `CC_PERMISSION_MODE` — each falling back to the launcher's own default, so a caller (claude-wrapper, `/supervisor:open`, a shell) can pick model and effort without editing a script. ⚠️ Breaking for these six: `EFFORT_LEVEL` / `PERMISSION_MODE` are no longer read, only unset (so a value inherited from an older launcher cannot reach a child) — the only external setter found, `~/.claude/scripts/cc-private-claude-high`, is retired below; claude-supervisor and the claude-wrapper binary set neither. `CLAUDE_*` was rejected because Claude Code itself reads `CLAUDE_EFFORT` and `CLAUDE_CODE_EFFORT_LEVEL`. The values are read once and unset, so they never leak into sessions the launched one starts (the leak `cc-private-deepseek` already guards against for `ANTHROPIC_MODEL`). The launchers now `exec claude`, so the launched process *is* claude — a caller tracking its pid (claude-wrapper's headless spawn) holds the session, not a bash parent. Defaults are unchanged; verified with a stub `claude` across all six: default / `CC_*` / legacy cases each print the expected model, effort and permission mode, and 0 override variables reach the child.
