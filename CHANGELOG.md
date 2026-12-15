@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: add `cc-private-apikey` launcher — runs a private-personal session on the Anthropic API key via the router's key-pinned `anthropic-apikey` provider (caller key from TeamVault `nOep6w` sent as `x-api-key` via `ANTHROPIC_CUSTOM_HEADERS`; inherited `ANTHROPIC_DEFAULT_*_MODEL` overrides cleared)
+
 ## v0.24.0
 
 - chore: rename `com.bborbe.orbstack-nice.plist` to `com.github.bborbe.orbstack-nice.plist` and its launchd label to `com.github.bborbe.orbstack-nice`
