@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Launch Claude in the Seibert Obsidian vault (default: seibert-personal),
+# routed through claude-code-router on 127.0.0.1:8788. The router
+# decides per-request which backend to forward to based on the `model`
+# field — defaults to claude-opus-4-7 (subscription); switch
+# mid-session with `/model <name>`. See
+# github.com/bborbe/claude-code-router for config + provider list.
+#
+# Override paths via env (set in ~/.zshrc / direnv per machine):
+#   OBSIDIAN_VAULT       — session cwd vault, holds the project .claude (default: $HOME/Documents/Obsidian/seibert-personal)
+#   OBSIDIAN_ROOT        — Obsidian parent for --add-dir
+#   WORKSPACES_ROOT      — Code workspaces parent for --add-dir
+#   CLAUDE_CODE_ROUTER_URL — router URL (default: http://127.0.0.1:8788)
+
+set -euo pipefail
+
+# shellcheck source=cc-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cc-env.sh"
+
+ulimit -n 8000 2>/dev/null || ulimit -n "$(ulimit -Hn)"
+
+export DISABLE_AUTOUPDATER=1
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+# Pin the config dir: an inherited CLAUDE_CONFIG_DIR (e.g. ~/.claude-verify, the openbrain
+# scenario test dir) silently drops the user-level ~/.claude/commands — /ask, /speak and 27
+# others vanish. The pin keeps the launcher authoritative over ambient state.
+export CLAUDE_CONFIG_DIR="$HOME/.claude"
+export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-seibert"
+# Bind the supervisor to the SEIBERT-family daemon on 18091. The private daemon on
+# 18090 refuses every seibert-vault row with `vault-mismatch`, and supervisor scripts
+# default SUPERVISOR_WRAPPER_URL to 18090 — so both the MCP tool (mcp-seibert-*.json)
+# and the wrapper reach must point here.
+export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18091}"
+export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
+# Router caller key (NOT a provider key): sent as x-api-key via ANTHROPIC_CUSTOM_HEADERS,
+# the header the router key-routes on. The router pins this session to its seibert-vllm-sa
+# provider: a pool of four llm-proxy service-account keys (TeamVault vllm - a..d, 8 slots each),
+# so every model this session requests goes there. Key lives in the personal TeamVault.
+_cc_caller_key="$(TEAMVAULT_CONFIG="${TEAMVAULT_CONFIG_PERSONAL:-$HOME/.config/teamvault-cli/config.json}" /opt/homebrew/bin/teamvault-cli --cache password lO4Vdq)"
+[ -n "$_cc_caller_key" ] || { echo "ERROR: no router caller key from teamvault" >&2; exit 1; }
+export ANTHROPIC_CUSTOM_HEADERS="x-api-key: $_cc_caller_key"
+unset _cc_caller_key
+# Scrub inherited Anthropic credentials: the caller key above is the only auth this session sends.
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+# Pin the model. Without this, a launch that passes no --model inherits the ambient
+# ANTHROPIC_MODEL — set to claude-opus-5-5[1m] by cc-private-claude — and runs on opus
+# despite this being the deepseek launcher. Measured 2026-11-06: 31 of 33 running
+# workers carried the opus name for exactly that reason.
+export ANTHROPIC_MODEL="deepseek-v4-flash-max[1m]"
+export ANTHROPIC_DEFAULT_FABLE_MODEL="deepseek-v4-flash-ultra[1m]"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="deepseek-v4-flash-max[1m]"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="deepseek-v4-flash[1m]"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="deepseek-v4-flash[1m]"
+export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
+export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
+# Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
+# value after `:-` is this launcher's default.
+cc_model="${CC_MODEL:-${ANTHROPIC_DEFAULT_OPUS_MODEL}}"
+cc_effort="${CC_EFFORT:-high}" # low, medium, high, xhigh
+cc_permission_mode="${CC_PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Consumed here: never let them leak into sessions this one starts. The pre-CC_* names are
+# no longer read, only scrubbed, so a value inherited from an older launcher cannot reach a child.
+unset CC_MODEL CC_EFFORT CC_PERMISSION_MODE EFFORT_LEVEL PERMISSION_MODE
+
+OBSIDIAN_VAULT="${OBSIDIAN_VAULT:-$HOME/Documents/Obsidian/seibert-personal}"
+OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/Documents/Obsidian}"
+WORKSPACES_ROOT="${WORKSPACES_ROOT:-$HOME/Documents/workspaces}"
+
+cd "$OBSIDIAN_VAULT" || exit 1
+
+
+# Persist transcripts even when spawned from a child/branched session
+unset CLAUDE_CODE_CHILD_SESSION
+# A spawned pane inherits the CALLING session's CLAUDE_CODE_SESSION_ID, so it
+# resolves its own name from the PARENT and ends its run carrying the parent's
+# name (measured 3x 2026-09-14: ae186815, f4c8fd2d, a4de4005). No-op on a plain launch.
+unset CLAUDE_CODE_SESSION_ID
+export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
+exec claude \
+--settings '{"theme":"custom:work-green"}' \
+--model "${cc_model}" \
+--effort "${cc_effort}" \
+--permission-mode "${cc_permission_mode}" \
+--mcp-config="$HOME/.claude/mcp-seibert-personal.json" \
+--strict-mcp-config \
+--add-dir="$OBSIDIAN_ROOT" \
+--add-dir="$WORKSPACES_ROOT" \
+--add-dir="$HOME/.claude/prompts" \
+--add-dir=/tmp \
+"$@"
