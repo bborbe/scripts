@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: `cc-private-external` sends the router selector as `x-api-key: external` via `ANTHROPIC_CUSTOM_HEADERS` instead of `ANTHROPIC_API_KEY`, dropping Claude Code's "Both claude.ai and ANTHROPIC_API_KEY set" warning; also scrubs inherited model/auth env, adds `CC_*` overrides and the session-exit-record trap, and fixes the stale header comment
+
 ## v0.26.0
 
 - feat: add `cc-private-sa` and `cc-seibert-sa` launchers — deepseek sessions (private-personal / seibert-personal) that send the router caller key from TeamVault `lO4Vdq` as `x-api-key` via `ANTHROPIC_CUSTOM_HEADERS`, pinning them to the router's `seibert-vllm-sa` provider (pool of four llm-proxy service-account keys, 8 slots each)

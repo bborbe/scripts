@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Launch Claude in the Personal Obsidian vault, routed through
-# the nuke-dev cluster claude-code-router (claude-code-router.dev.nuke.benjamin-borbe.de, LAN only), with deepseek-v41-flash[1m] as
-# the default model. The router forwards `deepseek-*` requests to
-# vllm.seibert.tools with the provider token swapped in at the router
-# (see ~/.config/claude-code-router/config.yaml); switch mid-session with
-# `/model <name>`. See github.com/bborbe/claude-code-router.
+# Launch Claude in the Personal Obsidian vault, routed through the local
+# claude-code-router on 127.0.0.1:8788, with deepseek-v41-flash-max[1m] as the
+# default model. The `x-api-key: external` header pins this session to the
+# router's seibert-vllm-external provider (https://api.gpt.seibert.ai), which
+# serves the deepseek-v41-* models (see ~/.config/claude-code-router/config.yaml);
+# switch mid-session with `/model <name>`. Note: that backend serves only
+# deepseek-v41-*, so a claude-* alias (which rewrites to deepseek-v4-*) 404s.
+# See github.com/bborbe/claude-code-router.
 #
 # Override paths via env (set in ~/.zshrc / direnv per machine):
 #   OBSIDIAN_PERSONAL  — Personal vault (default: $HOME/Documents/Obsidian/private-personal)
 #   OBSIDIAN_ROOT      — Obsidian parent for --add-dir
 #   WORKSPACES_ROOT    — Code workspaces parent for --add-dir
-#   CLAUDE_CODE_ROUTER_URL — router URL (default: https://claude-code-router.dev.nuke.benjamin-borbe.de)
+#   CLAUDE_CODE_ROUTER_URL — router URL (default: http://127.0.0.1:8788)
 
 set -euo pipefail
 
@@ -23,19 +25,34 @@ export DISABLE_AUTOUPDATER=1
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-personal"
-export ANTHROPIC_API_KEY="external"
-# export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-https://claude-code-router.dev.nuke.benjamin-borbe.de}"
+# Router caller key (NOT the Anthropic key): sent as x-api-key via
+# ANTHROPIC_CUSTOM_HEADERS — the header the router key-routes on. Using the
+# header instead of ANTHROPIC_API_KEY keeps Claude Code from warning that both
+# claude.ai and an API key are set (the value is a provider selector, not a
+# credential).
+export ANTHROPIC_CUSTOM_HEADERS="x-api-key: external"
+# Scrub inherited Anthropic credentials so the header above is the only key sent.
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 # Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
 export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
+# Drop inherited model overrides (a parent session launched on another backend
+# exports these) so the v41 model names below are authoritative.
+unset ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL ANTHROPIC_DEFAULT_FABLE_MODEL
 export ANTHROPIC_DEFAULT_FABLE_MODEL="deepseek-v41-flash-max[1m]"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="deepseek-v41-flash-max[1m]"
 export ANTHROPIC_DEFAULT_SONNET_MODEL="deepseek-v41-flash-high[1m]"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="deepseek-v41-flash[1m]"
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
 export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
-export EFFORT_LEVEL="${EFFORT_LEVEL:-high}" # low, medium, high, xhigh
-export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
+# value after `:-` is this launcher's default.
+cc_model="${CC_MODEL:-${ANTHROPIC_DEFAULT_OPUS_MODEL}}"
+cc_effort="${CC_EFFORT:-high}" # low, medium, high, xhigh
+cc_permission_mode="${CC_PERMISSION_MODE:-auto}" # acceptEdits, auto
+# Consumed here: never let them leak into sessions this one starts. The pre-CC_* names are
+# no longer read, only scrubbed, so a value inherited from an older launcher cannot reach a child.
+unset CC_MODEL CC_EFFORT CC_PERMISSION_MODE EFFORT_LEVEL PERMISSION_MODE
 
 OBSIDIAN_PERSONAL="${OBSIDIAN_PERSONAL:-$HOME/Documents/Obsidian/private-personal}"
 OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/Documents/Obsidian}"
@@ -51,11 +68,39 @@ unset CLAUDE_CODE_CHILD_SESSION
 # name (measured 3x 2026-09-14: ae186815, f4c8fd2d, a4de4005). No-op on a plain launch.
 unset CLAUDE_CODE_SESSION_ID
 export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
+
+# Record how this pane ends, so a dead session can be explained afterwards. Same
+# guard as cc-private: only installed for a HAND launch (a supervisor spawn
+# already exports SESSION_EXIT_RECORD), fail-open, and `claude` stays a child of
+# this shell (never `exec`) so the trap sees its exit status. Skipped when
+# WEZTERM_PANE is unset (genuine tabs): the record is keyed on the pane id and
+# the writer would just error `pane id must be a bare token, got ''`.
+if [ -z "${SESSION_EXIT_RECORD:-}" ] && [ -n "${WEZTERM_PANE:-}" ]; then
+	_record="$HOME/.claude/plugins/marketplaces/claude-supervisor/scripts/session-exit-record.py"
+	if [ -f "$_record" ]; then
+		_session=""
+		_prev=""
+		for _arg in "$@"; do
+			if [ "$_prev" = "--resume" ] && [[ "$_arg" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+				_session="$_arg"
+			fi
+			_prev="$_arg"
+		done
+		_sx() {
+			local rc=$?
+			python3 "$_record" append --session "$_session" --pid $$ --rc "$rc" || true
+		}
+		python3 "$_record" append --kind spawn --session "$_session" --pid $$ || true
+		python3 "$_record" observe --session "$_session" --pid $$ || true
+		trap _sx EXIT
+	fi
+fi
+
 claude \
 --settings '{"theme":"custom:private-blue"}' \
---model "${ANTHROPIC_DEFAULT_OPUS_MODEL}" \
---effort "${EFFORT_LEVEL}" \
---permission-mode "${PERMISSION_MODE}" \
+--model "${cc_model}" \
+--effort "${cc_effort}" \
+--permission-mode "${cc_permission_mode}" \
 --mcp-config="$HOME/.claude/mcp-private-personal.json" \
 --strict-mcp-config \
 --add-dir="$OBSIDIAN_ROOT" \
