@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tests for the CC_TMUX gate in cc-env.sh and for cc-reattach.
+# Tests for the CC_TMUX gate in cc-env.sh / cc-private-tunnel and for cc-reattach.
 #
 # Usage: bash test-cc-tmux.sh   (exit 0 = all pass)
 #
@@ -26,6 +26,9 @@ check() { # check <description> <got> <want>
 		printf '  FAIL %s — got [%s] want [%s]\n' "$1" "$2" "$3"
 	fi
 }
+
+have_pty=yes
+command -v script >/dev/null 2>&1 || have_pty=no
 
 run_pty() { # run_pty <shell-command-string>
 	if script -q -c true /dev/null >/dev/null 2>&1; then
@@ -67,12 +70,19 @@ fi
 echo AFTER
 EOF
 
-# Sources cc-env.sh with the given CC_TMUX and no TMUX; the gate runs at source time.
+# Sources cc-env.sh with the given CC_TMUX ("unset" leaves it unset) and no
+# TMUX; the gate runs at source time. $3 is an optional PATH prefix.
 cat > "$scratch/source-probe.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
-export CC_TMUX="$2"
+if [ "${2:-}" = "unset" ]; then
+	unset CC_TMUX
+else
+	export CC_TMUX="${2:-}"
+fi
 unset TMUX
+PATH="${3:-}:$PATH"
+export PATH
 # shellcheck disable=SC1091
 source "$1/cc-env.sh"
 echo AFTER
@@ -80,35 +90,52 @@ EOF
 
 echo "CC_TMUX gate:"
 
-# default on (TTY): tmux receives one shell-quoted command string that round-trips
-rm -f "$scratch/stub.out"
-export STUB_OUT="$scratch/stub.out"
-run_pty "CALL_GATE=1 bash '$scratch/gate-probe.sh' '$here' '$stub'"
-unset STUB_OUT
-check "default on re-execs tmux new-session" "$(sed -n '1,3p' "$scratch/stub.out" 2>/dev/null | tr '\n' ' ')" "new-session -A -s "
-session_name="$(sed -n '4p' "$scratch/stub.out" 2>/dev/null)"
-case "$session_name" in
-cc-*) session_ok=yes ;;
-*) session_ok=no ;;
-esac
-check "session name is cc-<pid>" "$session_ok" "yes"
-cmd="$(sed -n '5p' "$scratch/stub.out" 2>/dev/null)"
-eval "set -- $cmd"
-check "command string round-trips arg with space" "${2:-}" "a b"
-check "command string round-trips arg with \$" "${3:-}" 'c$d'
-check "command string round-trips arg with ;" "${4:-}" 'e;f'
-check "command string starts with the launcher" "${1:-}" "$scratch/gate-probe.sh"
+check "cc-env.sh calls the gate at source time" "$(grep -c '^_cc_tmux_gate "\$@"$' "$here/cc-env.sh")" "1"
 
-# CC_TMUX=0 opts out: no tmux call
-rm -f "$scratch/stub.out"
-export STUB_OUT="$scratch/stub.out"
-opt_out="$(run_pty "bash '$scratch/source-probe.sh' '$here' 0" >/dev/null 2>&1; echo done)"
-unset STUB_OUT
-check "CC_TMUX=0 does not re-exec tmux" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+if [ "$have_pty" = yes ]; then
+	# default on (TTY): tmux receives one shell-quoted command string that round-trips
+	rm -f "$scratch/stub.out"
+	export STUB_OUT="$scratch/stub.out"
+	run_pty "CALL_GATE=1 bash '$scratch/gate-probe.sh' '$here' '$stub'"
+	unset STUB_OUT
+	check "default on re-execs tmux new-session" "$(sed -n '1,3p' "$scratch/stub.out" 2>/dev/null | tr '\n' ' ')" "new-session -A -s "
+	session_name="$(sed -n '4p' "$scratch/stub.out" 2>/dev/null)"
+	case "$session_name" in
+	cc-*) session_ok=yes ;;
+	*) session_ok=no ;;
+	esac
+	check "session name is cc-<pid>" "$session_ok" "yes"
+	cmd="$(sed -n '5p' "$scratch/stub.out" 2>/dev/null)"
+	eval "set -- $cmd"
+	check "command string round-trips arg with space" "${2:-}" "a b"
+	check "command string round-trips arg with \$" "${3:-}" 'c$d'
+	check "command string round-trips arg with ;" "${4:-}" 'e;f'
+	check "command string starts with the launcher" "${1:-}" "$scratch/gate-probe.sh"
 
-# TMUX set (already inside tmux): no nesting
-rm -f "$scratch/stub.out"
-cat > "$scratch/nest-probe.sh" <<'EOF'
+	# source-time default-on path, where the stub wins over any real tmux
+	resolved="$(PATH="$stub:$PATH" CC_TMUX=0 bash -c '
+		# shellcheck disable=SC1091
+		source "$1/cc-env.sh"; command -v tmux' _ "$here" 2>/dev/null || true)"
+	if [ "$resolved" = "$stub/tmux" ]; then
+		rm -f "$scratch/stub.out"
+		export STUB_OUT="$scratch/stub.out"
+		run_pty "bash '$scratch/source-probe.sh' '$here' unset '$stub'"
+		unset STUB_OUT
+		check "source-time default-on re-execs tmux" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "called"
+	else
+		printf '  skip source-time default-on probe — real tmux shadows the stub (%s)\n' "${resolved:-none}"
+	fi
+
+	# CC_TMUX=0 opts out: no tmux call
+	rm -f "$scratch/stub.out"
+	export STUB_OUT="$scratch/stub.out"
+	run_pty "bash '$scratch/source-probe.sh' '$here' 0"
+	unset STUB_OUT
+	check "CC_TMUX=0 does not re-exec tmux" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+
+	# TMUX set (already inside tmux): no nesting
+	rm -f "$scratch/stub.out"
+	cat > "$scratch/nest-probe.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 CC_TMUX=0
@@ -121,10 +148,13 @@ export PATH
 _cc_tmux_gate "inside"
 echo AFTER
 EOF
-export STUB_OUT="$scratch/stub.out"
-run_pty "bash '$scratch/nest-probe.sh' '$here' '$stub'"
-unset STUB_OUT
-check "TMUX set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+	export STUB_OUT="$scratch/stub.out"
+	run_pty "bash '$scratch/nest-probe.sh' '$here' '$stub'"
+	unset STUB_OUT
+	check "TMUX set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+else
+	printf '  skip PTY-dependent gate checks — no script(1) available\n'
+fi
 
 # no tmux on PATH: skipped
 rm -f "$scratch/stub.out"
@@ -154,13 +184,20 @@ notty="$(STUB_OUT="$scratch/stub.out" bash -c '
 ' _ "$here" "$stub" 2>/dev/null | tail -1)"
 check "no TTY skips the gate" "$notty" "AFTER"
 
+check "cc-private-tunnel carries the same gate" "$(grep -c 'exec tmux new-session -A -s "cc-\$\$" "\$_cc_cmd"' "$here/cc-private-tunnel")" "1"
+
 # --- cc-reattach -----------------------------------------------------------
 
 rt="$scratch/rt"
 mkdir -p "$rt"
 cat > "$rt/tmux" <<'EOF'
 #!/usr/bin/env bash
+if [ "${RT_TMUX_FAIL:-0}" = 1 ]; then
+	echo "error connecting to /tmp/tmux-0/default (Permission denied)" >&2
+	exit 1
+fi
 if [ "${RT_NO_SESSIONS:-0}" = 1 ]; then
+	echo "no server running on /tmp/tmux-0/default" >&2
 	exit 1
 fi
 printf '%s\n' "${RT_SESSIONS:-s1}"
@@ -192,9 +229,17 @@ check "prints session -> pane lines" "$out_ok" "yes"
 
 rm -f "$scratch/rt.log"
 rt_empty="$(RT_LOG="$scratch/rt.log" RT_NO_SESSIONS=1 PATH="$rt:$PATH" bash "$here/cc-reattach" 2>&1; echo "rc=$?")"
-check "no sessions exits 0 with message" "$rt_empty" "cc-reattach: no tmux sessions to reattach
+check "no server exits 0 with message" "$rt_empty" "cc-reattach: no tmux sessions to reattach
 rc=0"
-check "no sessions spawns no tab" "$([ -e "$scratch/rt.log" ] && echo called || echo skipped)" "skipped"
+check "no server spawns no tab" "$([ -e "$scratch/rt.log" ] && echo called || echo skipped)" "skipped"
+
+rm -f "$scratch/rt.log"
+rt_err="$(RT_LOG="$scratch/rt.log" RT_TMUX_FAIL=1 PATH="$rt:$PATH" bash "$here/cc-reattach" 2>&1; echo "rc=$?")"
+case "$rt_err" in
+*"tmux ls failed"*"rc=1") err_ok=yes ;;
+*) err_ok=no ;;
+esac
+check "tmux ls failure exits 1" "$err_ok" "yes"
 
 rm -f "$scratch/rt.log"
 rt_fail="$(RT_LOG="$scratch/rt.log" RT_SESSIONS="s1" RT_SPAWN_FAIL=1 PATH="$rt:$PATH" bash "$here/cc-reattach" >/dev/null 2>&1; echo "rc=$?")"

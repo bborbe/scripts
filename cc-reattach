@@ -26,7 +26,20 @@ fi
 
 tmux_bin=$(command -v tmux)
 
-sessions=$(tmux ls -F '#{session_name}' 2>/dev/null || true)
+ls_out=$(tmux ls -F '#{session_name}' 2>&1) && ls_rc=0 || ls_rc=$?
+if [ "$ls_rc" -ne 0 ]; then
+	case "$ls_out" in
+	*"no server running"*)
+		echo "cc-reattach: no tmux sessions to reattach" >&2
+		exit 0
+		;;
+	*)
+		echo "cc-reattach: tmux ls failed: $ls_out" >&2
+		exit 1
+		;;
+	esac
+fi
+sessions="$ls_out"
 if [ -z "$sessions" ]; then
 	echo "cc-reattach: no tmux sessions to reattach" >&2
 	exit 0

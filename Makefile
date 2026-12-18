@@ -1,7 +1,7 @@
 test: check
 
 check:
-	shellcheck -S error *.sh cc-private-apikey cc-reattach git-protect-branches git-pin-worktree
+	shellcheck -S error *.sh cc-private-apikey cc-private-tunnel cc-reattach git-protect-branches git-pin-worktree
 	bash test-branch-guards.sh
 	bash test-cc-tmux.sh
 
