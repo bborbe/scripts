@@ -47,6 +47,7 @@ unset CLAUDE_CODE_CHILD_SESSION
 # name (measured 3x 2026-09-14: ae186815, f4c8fd2d, a4de4005). No-op on a plain launch.
 unset CLAUDE_CODE_SESSION_ID
 export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
+cc_hold_hand_resume "$@"
 claude \
 --settings '{"theme":"custom:private-blue"}' \
 --model "${ANTHROPIC_MODEL}" \

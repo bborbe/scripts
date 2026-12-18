@@ -82,6 +82,7 @@ if [ -z "${SESSION_EXIT_RECORD:-}" ]; then
 	fi
 fi
 
+cc_hold_hand_resume "$@"
 claude \
 --settings '{"theme":"custom:private-blue"}' \
 --model "${ANTHROPIC_MODEL}" \

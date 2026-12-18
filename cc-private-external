@@ -96,6 +96,7 @@ if [ -z "${SESSION_EXIT_RECORD:-}" ] && [ -n "${WEZTERM_PANE:-}" ]; then
 	fi
 fi
 
+cc_hold_hand_resume "$@"
 claude \
 --settings '{"theme":"custom:private-blue"}' \
 --model "${cc_model}" \
