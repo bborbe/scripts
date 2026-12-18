@@ -103,6 +103,7 @@ if [ -z "${SESSION_EXIT_RECORD:-}" ]; then
 fi
 
 # claude stays a child of this shell (never exec) so the EXIT trap above can record the session end.
+cc_hold_hand_resume "$@"
 claude \
 --settings '{"theme":"custom:private-blue"}' \
 --model "${cc_model}" \

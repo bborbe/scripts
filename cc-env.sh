@@ -98,3 +98,38 @@ _cc_tmux_gate() {
 	exec tmux new-session -A -s "cc-$$" "$_cc_cmd"
 }
 _cc_tmux_gate "$@"
+
+# cc_hold_hand_resume ARGS... — when a launcher is invoked with `--resume <uuid>`
+# (or `--resume=<uuid>`), mark that session HELD in claude-wrapper's session-holds
+# store before exec. The hold is the durable ownership mark a hand-resume leaves
+# behind: claude-wrapper refuses to resume a held id (no competing headless child
+# and no headless-turn-end SIGKILL after the tab exits), and the keepalive skips
+# it. The hold outlives this process — release it with
+# `claude-wrapper session-holds release <uuid>` when the wrapper should own the
+# session again. A name resume (`--resume "Fleet Manager"`) carries no uuid and
+# is skipped; fail-open, so a missing binary or store never blocks the launch.
+cc_hold_hand_resume() {
+	local _cc_prev="" _cc_arg _cc_sid="" _cc_uuid
+	_cc_uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+	for _cc_arg in "$@"; do
+		case "$_cc_prev:$_cc_arg" in
+		--resume:*)
+			if [[ "$_cc_arg" =~ $_cc_uuid ]]; then
+				_cc_sid="$_cc_arg"
+			fi
+			;;
+		esac
+		case "$_cc_arg" in
+		--resume=*)
+			if [[ "${_cc_arg#--resume=}" =~ $_cc_uuid ]]; then
+				_cc_sid="${_cc_arg#--resume=}"
+			fi
+			;;
+		esac
+		_cc_prev="$_cc_arg"
+	done
+	if [ -n "$_cc_sid" ] && command -v claude-wrapper >/dev/null 2>&1; then
+		claude-wrapper session-holds hold "$_cc_sid" \
+			--reason "operator hand-resume" --by operator >/dev/null 2>&1 || true
+	fi
+}
