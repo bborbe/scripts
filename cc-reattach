@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# cc-reattach — reattach every surviving tmux session into its own WezTerm tab.
+#
+# Each session listed by `tmux ls` gets a new tab running `tmux attach -t <session>`,
+# so after a terminal crash or restart one command brings every surviving session
+# back into a tab. WezTerm is the target terminal (Ghostty reattach is a manual
+# `tmux attach -t <session>`).
+#
+# Does NOT source cc-env.sh: once the CC_TMUX default flips on, sourcing it
+# outside tmux would re-exec this command inside tmux (see cc-env.sh).
+
+set -euo pipefail
+
+PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+export PATH
+
+if ! command -v tmux >/dev/null 2>&1; then
+	echo "cc-reattach: tmux not found" >&2
+	exit 1
+fi
+
+if ! command -v wezterm >/dev/null 2>&1; then
+	echo "cc-reattach: wezterm not found" >&2
+	exit 1
+fi
+
+tmux_bin=$(command -v tmux)
+
+sessions=$(tmux ls -F '#{session_name}' 2>/dev/null || true)
+if [ -z "$sessions" ]; then
+	echo "cc-reattach: no tmux sessions to reattach" >&2
+	exit 0
+fi
+
+rc=0
+while IFS= read -r session; do
+	[ -n "$session" ] || continue
+	if pane=$(wezterm cli spawn -- "$tmux_bin" attach -t "$session"); then
+		echo "cc-reattach: $session -> pane $pane"
+	else
+		echo "cc-reattach: failed to spawn tab for $session" >&2
+		rc=1
+	fi
+done <<< "$sessions"
+exit "$rc"

@@ -77,3 +77,12 @@ done
 PATH="$_cc_kept_joined"
 export PATH
 unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
+
+# CC_TMUX — run the launcher inside a tmux session so it survives the terminal
+# GUI's death and can be detached and reattached across Ghostty and WezTerm.
+# Sourced by a launcher, so "$0" is the launcher path and "$@" its arguments.
+# `TMUX` set means we are already inside tmux — never nest. Default on; set
+# CC_TMUX=0 to opt out.
+if [ -z "${TMUX:-}" ] && [ "${CC_TMUX:-1}" = 1 ]; then
+	exec tmux new-session -A -s "cc-$$" "$0" "$@"
+fi
