@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+PATH="$PATH:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin"
 export PATH
 
 if ! command -v tmux >/dev/null 2>&1; then
@@ -35,7 +35,7 @@ fi
 rc=0
 while IFS= read -r session; do
 	[ -n "$session" ] || continue
-	if pane=$(wezterm cli spawn -- "$tmux_bin" attach -t "$session"); then
+	if pane=$(wezterm cli spawn -- "$tmux_bin" attach -t "=$session"); then
 		echo "cc-reattach: $session -> pane $pane"
 	else
 		echo "cc-reattach: failed to spawn tab for $session" >&2
