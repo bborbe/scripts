@@ -77,3 +77,24 @@ done
 PATH="$_cc_kept_joined"
 export PATH
 unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
+
+# CC_TMUX — run the launcher inside a tmux session so it survives the terminal
+# GUI's death and can be detached and reattached across Ghostty and WezTerm.
+# Sourced by a launcher, so "$0" is the launcher path and "$@" its arguments.
+# `TMUX` set means we are already inside tmux — never nest. Default on; set
+# CC_TMUX=0 to opt out. Skipped when tmux is not installed or stdin is not a
+# TTY (a headless spawn stays outside tmux).
+# tmux joins a new-session command's arguments with spaces and runs the result
+# through the default shell, so the launcher invocation is quoted into one
+# shell command string — otherwise arguments with spaces or metacharacters
+# would be split or re-parsed.
+_cc_tmux_gate() {
+	[ -z "${TMUX:-}" ] || return 0
+	[ "${CC_TMUX:-1}" = 1 ] || return 0
+	command -v tmux >/dev/null 2>&1 || return 0
+	[ -t 0 ] || return 0
+	local _cc_cmd
+	printf -v _cc_cmd '%q ' "$0" "$@"
+	exec tmux new-session -A -s "cc-$$" "$_cc_cmd"
+}
+_cc_tmux_gate "$@"

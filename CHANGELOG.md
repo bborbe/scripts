@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: `cc-env.sh` gains a `CC_TMUX` gate (default on) that re-execs a `cc-*` launcher inside `tmux new-session -A -s "cc-$$"`, so Claude sessions survive the terminal GUI's death and can be detached and reattached across Ghostty and WezTerm; add `cc-reattach` to reopen one WezTerm tab per surviving tmux session
+
 ## v0.26.1
 
 - fix: `cc-private-external` sends the router selector as `x-api-key: external` via `ANTHROPIC_CUSTOM_HEADERS` instead of `ANTHROPIC_API_KEY`, dropping Claude Code's "Both claude.ai and ANTHROPIC_API_KEY set" warning; also scrubs inherited model/auth env, adds `CC_*` overrides and the session-exit-record trap, and fixes the stale header comment
