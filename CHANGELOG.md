@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: `cc-env.sh` exports `FORCE_HYPERLINK=1` so Claude Code emits OSC 8 hyperlinks inside tmux-wrapped sessions — its terminal check does not recognise tmux (`TERM_PROGRAM=tmux`, `TERM=tmux-256color`) and rendered links as plain text; tmux 3.8 passes OSC 8 through to the outer terminal. Task: c5a0795c-320b-4bb1-aba7-ad406f40e2dd
+
 ## v0.29.1
 
 - fix: `cc-seibert`, `cc-seibert-claude`, `cc-seibert-deepseek` and `cc-seibert-sa` default `SUPERVISOR_WRAPPER_URL` to `http://127.0.0.1:18090` — the only claude-wrapper daemon on this machine (`com.github.bborbe.claude-wrapper`), which serves both vault families. The seibert-family daemon on `18091` is gone; the old default left the wrapper answer-reach unwritten and every headless spawn refused `answer-path`.

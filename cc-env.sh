@@ -11,6 +11,12 @@
 # screen, so the session's output stays in the tab's scrollback afterwards.
 export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1
 
+# Claude Code gates OSC 8 hyperlinks on terminal detection, and inside tmux it
+# sees TERM_PROGRAM=tmux / TERM=tmux-256color — not recognised, so links render
+# as plain text. Force hyperlinks on; tmux 3.8 passes OSC 8 through to the
+# outer terminal (Ghostty/WezTerm advertise the hyperlinks feature).
+export FORCE_HYPERLINK=1
+
 CC_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 for dir in \

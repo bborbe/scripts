@@ -91,6 +91,7 @@ EOF
 echo "CC_TMUX gate:"
 
 check "cc-env.sh calls the gate at source time" "$(grep -c '^_cc_tmux_gate "\$@"$' "$here/cc-env.sh")" "1"
+check "cc-env.sh forces OSC 8 hyperlinks inside tmux" "$(grep -c '^export FORCE_HYPERLINK=1$' "$here/cc-env.sh")" "1"
 
 if [ "$have_pty" = yes ]; then
 	# default on (TTY): tmux receives one shell-quoted command string that round-trips
