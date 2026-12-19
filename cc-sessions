@@ -14,10 +14,10 @@
 # than one does. The cc-* launchers use it to attach to a session that is still
 # running instead of starting a second claude on it (see cc-env.sh).
 #
-# A session is "dtach-held" when a process in Claude's registry
-# (~/.claude/sessions/<pid>.json) has a `dtach -A <socket>` server as its
-# nearest ancestor. An attached client is any other dtach process on that
-# socket.
+# A session is "dtach-held" when a process with an entry in Claude's session
+# registry (one <pid>.json per live session, see CC_SESSIONS_DIR below) has a
+# `dtach -A <socket>` server as its nearest ancestor. An attached client is any
+# other dtach process on that socket.
 #
 # Does NOT source cc-env.sh: that would re-exec this command under dtach.
 
@@ -86,15 +86,15 @@ held="$(ps -eo pid=,ppid=,tty=,command= | awk '
 	}' | sort -n)"
 
 # custom_title <session-id> — the last /rename title in the transcript, if any.
-# Transcripts grow to hundreds of megabytes, so read the tail first.
+# Transcripts grow to hundreds of megabytes and this runs on every --resume, so
+# only the tail is read: Claude re-writes the title record throughout the
+# transcript, and a session whose title is out of reach still resolves by id or
+# registry name.
 custom_title() {
 	local sid="$1" file hit
 	for file in "$projects_dir"/*/"$sid".jsonl; do
 		[ -f "$file" ] || continue
 		hit="$(tail -c 4000000 "$file" | grep -o '"customTitle":"[^"]*"' | tail -1 || true)"
-		if [ -z "$hit" ]; then
-			hit="$(grep -o '"customTitle":"[^"]*"' "$file" | tail -1 || true)"
-		fi
 		if [ -n "$hit" ]; then
 			hit="${hit#\"customTitle\":\"}"
 			printf '%s' "${hit%\"}"
