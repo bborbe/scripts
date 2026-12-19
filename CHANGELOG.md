@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: `cc-* --resume <name|uuid>` (also `-r`, `--resume=`) attaches to the session when it is still running under dtach instead of starting a second `claude`, which Claude refuses with `is running in the background`; with no live session it resumes as before, and `--fork-session` always takes the create path. A session that already has a client attached prints one warning naming the client's tty and attaches a second view; an ambiguous target (two live sessions share the name) or a failed lookup stops the launch instead of starting a second `claude`. New `cc-sessions` lists the live dtach-held sessions (socket, session id, attached clients, name), `cc-sessions --find <name|uuid>` resolves one by session id, id prefix (8+ characters), registry name or `/rename` title, and `cc-sessions --attach <who> <launcher args>` is the single implementation both `cc-env.sh` and `cc-private-tunnel` call. Task: 121d9352-1a36-437d-a6c4-c99f595ae79b
+- fix: reattaching (`cc-reattach`, the new resume attach) uses `dtach -a <socket> -r ctrl_l` instead of `-r winch` — Claude Code repaints on SIGWINCH only when the window size changed, so a reattach from a same-sized window showed a blank screen. Task: 121d9352-1a36-437d-a6c4-c99f595ae79b
+
 ## v0.31.0
 
 - feat: `cc-env.sh` and `cc-private-tunnel` replace the tmux `CC_TMUX` gate with a `dtach` gate (`CC_DETACH`, default on): the launcher runs under `dtach -A /tmp/cc-detach-<uid>/cc-<pid>.sock -r winch -z env CC_DETACHED=1 "$0" "$@"`, so a terminal crash leaves the session alive and `cc-reattach` reattaches every surviving socket into a WezTerm tab (`dtach -a <socket> -r winch`). dtach only holds the PTY — no terminal emulation — so mouse selection + Cmd+C/Cmd+V, Shift+Enter, hyperlinks and scrollback behave like plain Claude Code; `FORCE_HYPERLINK` is now exported only when `TMUX` is set. Task: 5f2d5b8e-4a4f-4a7f-9e1f-2d3c4b5a6e7f

@@ -97,11 +97,28 @@ unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 # is not a TTY (a headless spawn stays outside dtach).
 # dtach executes the command directly (no shell), so arguments pass through
 # without shell quoting. The socket is one per launcher process: cc-<pid>.sock.
+#
+# Resume of a live session: `--resume <name|uuid>` (or `-r`, `--resume=`) for a
+# session that is still running under dtach attaches to it instead of starting
+# a second claude, which Claude refuses ("is running in the background").
+# `cc-sessions --attach` owns that decision (target parsing, lookup, the
+# already-attached warning) so cc-private-tunnel shares it; its exit status
+# says what happened: 0 attached and that view has ended, 1 nothing live to
+# attach to — create below. Any other status (ambiguous name, failed lookup,
+# failed attach) stops the launch: starting a second claude on a session that
+# may be live is what this gate exists to prevent.
 _cc_detach_gate() {
 	[ -z "${CC_DETACHED:-}" ] || return 0
 	[ "${CC_DETACH:-1}" = 1 ] || return 0
 	command -v dtach >/dev/null 2>&1 || return 0
 	[ -t 0 ] || return 0
+	local _cc_rc=0
+	"${CC_SESSIONS_BIN:-$CC_SCRIPTS_DIR/cc-sessions}" --attach "$(basename "$0")" "$@" || _cc_rc=$?
+	case "$_cc_rc" in
+	0) exit 0 ;;
+	1) ;;
+	*) exit "$_cc_rc" ;;
+	esac
 	local _cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
 	mkdir -p "$_cc_dir"
 	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"

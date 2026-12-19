@@ -1,9 +1,10 @@
 test: check
 
 check:
-	shellcheck -S error *.sh cc-private-apikey cc-private-tunnel cc-reattach git-protect-branches git-pin-worktree
+	shellcheck -S error *.sh cc-private-apikey cc-private-tunnel cc-reattach cc-sessions git-protect-branches git-pin-worktree
 	bash test-branch-guards.sh
 	bash test-cc-detach.sh
+	bash test-cc-sessions.sh
 	bash test-cc-hold.sh
 
 precommit: check

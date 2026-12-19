@@ -43,7 +43,19 @@ set -euo pipefail
 # EXIT trap below kill the router while the session's claude keeps running.
 # Default on; set CC_DETACH=0 to opt out. Skipped when dtach is not installed
 # or stdin is not a TTY.
+#
+# `--resume <name|uuid>` for a session still running under dtach attaches to it
+# instead of starting a second wrapper: `cc-sessions --attach` exits 0 after
+# attaching, 1 when nothing live matches (create below), anything else stops
+# the launch (same rule as cc-env.sh's gate).
 if [ -z "${CC_DETACHED:-}" ] && [ "${CC_DETACH:-1}" = 1 ] && command -v dtach >/dev/null 2>&1 && [ -t 0 ]; then
+	_cc_rc=0
+	"${CC_SESSIONS_BIN:-$(dirname "${BASH_SOURCE[0]}")/cc-sessions}" --attach "$(basename "$0")" "$@" || _cc_rc=$?
+	case "$_cc_rc" in
+	0) exit 0 ;;
+	1) ;;
+	*) exit "$_cc_rc" ;;
+	esac
 	_cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
 	mkdir -p "$_cc_dir"
 	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"
