@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.29.1
 
 - fix: `cc-seibert`, `cc-seibert-claude`, `cc-seibert-deepseek` and `cc-seibert-sa` default `SUPERVISOR_WRAPPER_URL` to `http://127.0.0.1:18090` — the only claude-wrapper daemon on this machine (`com.github.bborbe.claude-wrapper`), which serves both vault families. The seibert-family daemon on `18091` is gone; the old default left the wrapper answer-reach unwritten and every headless spawn refused `answer-path`.
 
