@@ -36,16 +36,17 @@
 
 set -euo pipefail
 
-# CC_TMUX — run the tunnel wrapper itself inside a tmux session so the push
-# router and the tunneled claude live in the session together and survive the
-# terminal GUI's death. Re-execing the wrapper (not its cc-private child) keeps
-# the router inside the session: a tmux client detach would otherwise let the
+# CC_DETACH — run the tunnel wrapper itself under dtach so the push router and
+# the tunneled claude live in the session together and survive the terminal
+# GUI's death. Re-execing the wrapper (not its cc-private child) keeps the
+# router inside the session: a dtach client detach would otherwise let the
 # EXIT trap below kill the router while the session's claude keeps running.
-# Default on; set CC_TMUX=0 to opt out. Skipped when tmux is not installed or
-# stdin is not a TTY.
-if [ -z "${TMUX:-}" ] && [ "${CC_TMUX:-1}" = 1 ] && command -v tmux >/dev/null 2>&1 && [ -t 0 ]; then
-	printf -v _cc_cmd '%q ' "$0" "$@"
-	exec tmux new-session -A -s "cc-$$" "$_cc_cmd"
+# Default on; set CC_DETACH=0 to opt out. Skipped when dtach is not installed
+# or stdin is not a TTY.
+if [ -z "${CC_DETACHED:-}" ] && [ "${CC_DETACH:-1}" = 1 ] && command -v dtach >/dev/null 2>&1 && [ -t 0 ]; then
+	_cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
+	mkdir -p "$_cc_dir"
+	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"
 fi
 
 SECRET_KEY="${A2A_PUSH_RELAY_SECRET_KEY:-XO7jWw}"

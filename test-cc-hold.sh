@@ -38,7 +38,7 @@ uuid="17c46f33-bf3c-4334-965d-e33a729c539b"
 cat > "$scratch/probe.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
-CC_TMUX=0
+CC_DETACH=0
 claude-wrapper() {
 	if [ "\${STUB_FAIL:-0}" = 1 ]; then
 		return 1
