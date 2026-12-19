@@ -68,6 +68,7 @@ reg 211 "$sid_b" "beta"
 reg 312 "$sid_c" "beta"
 reg 401 "dddddddd-4444-4444-8444-444444444444" "child"
 reg 500 "eeeeeeee-5555-4555-8555-555555555555" "outside"
+printf '%s\n' '{"type":"custom-title","customTitle":"say \"hi\" twice"}' > "$scratch/projects/proj/$sid_b.jsonl"
 printf '%s\n' '{"type":"custom-title","customTitle":"first title"}' \
 	'{"type":"user"}' \
 	'{"type":"custom-title","customTitle":"renamed one"}' > "$scratch/projects/proj/$sid_a.jsonl"
@@ -112,6 +113,56 @@ check "a claude started by a held session is not held" "$(run --find child | tai
 check "a claude outside dtach is not held" "$(run --find outside | tail -1)" "rc=1"
 check "an unknown name exits 1" "$(run --find nosuch | tail -1)" "rc=1"
 check "--find without a target is a usage error" "$(run --find | tail -1)" "rc=2"
+
+line="$(run --find 'say "hi" twice' | sed -n '1p')"
+check "a title with escaped quotes resolves" "$(field 1 "$line")" "/tmp/d/cc-200.sock"
+check "a title with escaped quotes is reported unescaped" "$(field 5 "$line")" 'say "hi" twice'
+
+echo "cc-sessions --attach:"
+
+cat > "$stub/dtach" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$DTACH_OUT"
+exit "${DTACH_RC:-0}"
+EOF
+chmod +x "$stub/dtach"
+export DTACH_OUT="$scratch/dtach.out"
+
+attach() { # attach <launcher args...> — fills dtach.out and attach.err, prints the exit status
+	local rc
+	rm -f "$scratch/dtach.out"
+	CC_SESSIONS_DIR="$scratch/sessions" CC_PROJECTS_DIR="$scratch/projects" \
+		PATH="$stub:$PATH" bash "$here/cc-sessions" --attach cc-private "$@" \
+		> /dev/null 2> "$scratch/attach.err" && rc=0 || rc=$?
+	printf '%s' "$rc"
+}
+dtach_args() { tr '\n' ' ' < "$scratch/dtach.out" 2>/dev/null | sed 's/ $//'; }
+dtach_called() { [ -e "$scratch/dtach.out" ] && echo called || echo skipped; }
+
+check "--resume <title> of a live session exits 0" "$(attach --resume "renamed one" -n x)" "0"
+check "it attaches to the session's socket with a forced repaint" "$(dtach_args)" "-a /tmp/d/cc-90.sock -r ctrl_l"
+check "a session with clients warns in the launcher's name" "$(grep -c '^cc-private: session "renamed one" (aaaaaaaa-1111-4111-8111-111111111111) is already attached on ' "$scratch/attach.err")" "1"
+
+check "--resume <id> of an unattached session exits 0" "$(attach --resume "$sid_b")" "0"
+check "it attaches to that socket" "$(dtach_args)" "-a /tmp/d/cc-200.sock -r ctrl_l"
+check "an unattached session attaches without a warning" "$(grep -c 'already attached' "$scratch/attach.err" || true)" "0"
+
+check "--resume=<id prefix> attaches" "$(attach --resume=aaaaaaaa; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-90.sock -r ctrl_l"
+check "-r <name> attaches" "$(attach -r alpha; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-90.sock -r ctrl_l"
+
+check "--fork-session asks for a copy: nothing to attach" "$(attach --resume alpha --fork-session; printf ' %s' "$(dtach_called)")" "1 skipped"
+check "a launch without --resume has nothing to attach" "$(attach -n "some title" '/color cyan'; printf ' %s' "$(dtach_called)")" "1 skipped"
+check "a bare --resume (picker) has nothing to attach" "$(attach --resume; printf ' %s' "$(dtach_called)")" "1 skipped"
+check "--resume of a session that is not live exits 1" "$(attach --resume nosuch; printf ' %s' "$(dtach_called)")" "1 skipped"
+check "an ambiguous --resume exits 3 without attaching" "$(attach --resume beta; printf ' %s' "$(dtach_called)")" "3 skipped"
+check "the ambiguity is explained" "$(grep -c '"beta" matches 2 live sessions' "$scratch/attach.err")" "1"
+
+export DTACH_RC=1
+check "a failed attach exits 4, not 1" "$(attach --resume alpha)" "4"
+check "a failed attach names the socket" "$(grep -c '^cc-private: could not attach to /tmp/d/cc-90.sock$' "$scratch/attach.err")" "1"
+unset DTACH_RC
+
+check "--attach without a launcher name is a usage error" "$(run --attach | tail -1)" "rc=2"
 
 echo "cc-sessions list:"
 

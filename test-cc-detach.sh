@@ -153,10 +153,12 @@ if [ "$have_pty" = yes ]; then
 	unset STUB_OUT
 	check "CC_DETACHED set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
 
-	# --- resume of a live session attaches instead of creating --------------
+	# --- the gate hands the resume decision to cc-sessions --attach ----------
 
 	# Calls the gate with the arguments after the first two. cc-sessions is a
-	# stub: it records its arguments and prints FIND_LINE, or exits 1 without one.
+	# stub: it records its arguments and exits FIND_RC (0 attached, 1 nothing
+	# live, 3 ambiguous, 2/4 failed). What --attach itself does is covered by
+	# test-cc-sessions.sh.
 	cat > "$scratch/resume-probe.sh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -173,61 +175,74 @@ EOF
 	cat > "$stub/cc-sessions" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$FIND_OUT"
-[ -n "${FIND_LINE:-}" ] || exit 1
-printf '%s\n' "$FIND_LINE"
+exit "${FIND_RC:-1}"
 EOF
 	chmod +x "$stub/cc-sessions"
 	export CC_SESSIONS_BIN="$stub/cc-sessions"
 	export FIND_OUT="$scratch/find.out"
 	export STUB_OUT="$scratch/stub.out"
 
-	resume_run() { # resume_run <launcher args...> — fills stub.out, find.out, resume.err
-		local quoted
+	resume_run() { # resume_run <script> <launcher args...> — fills stub.out, find.out, resume.rc
+		local script="$1" quoted
+		shift
 		printf -v quoted '%q ' "$@"
-		rm -f "$scratch/stub.out" "$scratch/find.out" "$scratch/resume.err"
-		run_pty "bash '$scratch/resume-probe.sh' '$here' '$stub' $quoted 2>'$scratch/resume.err'"
+		rm -f "$scratch/stub.out" "$scratch/find.out" "$scratch/resume.rc"
+		run_pty "$script $quoted; echo \$? > '$scratch/resume.rc'"
 	}
-	dtach_args() { tr '\n' ' ' < "$scratch/stub.out" 2>/dev/null | sed 's/ $//'; }
+	dtach_called() { [ -e "$scratch/stub.out" ] && echo called || echo skipped; }
 	find_args() { tr '\n' ' ' < "$scratch/find.out" 2>/dev/null | sed 's/ $//'; }
 
-	live="$(printf '/tmp/d/cc-7.sock\t0\t-\tabc-sid\tmy session')"
-	export FIND_LINE="$live"
-	resume_run --resume "my session"
-	check "resume of a live session attaches to its socket" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
-	check "the resume target is looked up" "$(find_args)" "--find my session"
-	check "an unattached session attaches without a warning" "$(grep -c 'already attached' "$scratch/resume.err" || true)" "0"
+	gate="bash '$scratch/resume-probe.sh' '$here' '$stub'"
 
-	resume_run --resume=abc-sid
-	check "--resume=<id> attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
-	check "--resume=<id> looks up the id" "$(find_args)" "--find abc-sid"
+	export FIND_RC=0
+	resume_run "$gate" --resume "my session" -n title
+	check "an attached resume starts no second session" "$(dtach_called)" "skipped"
+	check "an attached resume exits 0" "$(cat "$scratch/resume.rc")" "0"
+	check "the launcher's name and arguments reach cc-sessions --attach" "$(find_args)" "--attach resume-probe.sh --resume my session -n title"
 
-	resume_run -r abc-sid
-	check "-r <id> attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
-
-	FIND_LINE="$(printf '/tmp/d/cc-7.sock\t1\tttys023\tabc-sid\tmy session')"
-	export FIND_LINE
-	resume_run --resume "my session"
-	check "an already attached session still attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
-	check "an already attached session warns with the tty" "$(grep -c 'session "my session" (abc-sid) is already attached on ttys023' "$scratch/resume.err" || true)" "1"
-
-	export FIND_LINE="$live"
-	resume_run --resume "my session" --fork-session
-	check "--fork-session never attaches" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
-	check "--fork-session skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
-
-	resume_run -n "some title"
-	check "a launch without --resume skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
-	check "a launch without --resume creates a session" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
-
-	resume_run --resume
-	check "a bare --resume (picker) skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
-
-	unset FIND_LINE
-	resume_run --resume "gone session"
+	export FIND_RC=1
+	resume_run "$gate" --resume "gone session"
 	check "resume of a session that is not live creates one" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
 	check "the not-live resume keeps its arguments" "$(sed -n '9,10p' "$scratch/stub.out" 2>/dev/null | tr '\n' ' ')" "--resume gone session "
 
-	unset CC_SESSIONS_BIN FIND_OUT STUB_OUT
+	resume_run "$gate" -n "some title"
+	check "a launch without --resume creates a session" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
+
+	export FIND_RC=3
+	resume_run "$gate" --resume beta
+	check "an ambiguous resume starts no session" "$(dtach_called)" "skipped"
+	check "an ambiguous resume exits 3" "$(cat "$scratch/resume.rc")" "3"
+
+	export FIND_RC=2
+	resume_run "$gate" --resume beta
+	check "a failed lookup starts no session" "$(dtach_called)" "skipped"
+	check "a failed lookup exits with the lookup's status" "$(cat "$scratch/resume.rc")" "2"
+
+	export FIND_RC=4
+	resume_run "$gate" --resume beta
+	check "a failed attach starts no session" "$(dtach_called)" "skipped"
+
+	# cc-private-tunnel carries its own copy of the gate (it must not source
+	# cc-env.sh); the stub dtach is first on PATH, so the create path ends there.
+	# CC_DETACHED is cleared: a test run from inside a dtach session inherits it,
+	# and the gate would be skipped and the tunnel's real body would run.
+	tunnel="env -u CC_DETACHED CC_DETACH=1 PATH='$stub':\"\$PATH\" bash '$here/cc-private-tunnel'"
+
+	export FIND_RC=0
+	resume_run "$tunnel" --resume "my session"
+	check "tunnel: an attached resume starts no second session" "$(dtach_called)" "skipped"
+	check "tunnel: the arguments reach cc-sessions --attach" "$(find_args)" "--attach cc-private-tunnel --resume my session"
+
+	export FIND_RC=1
+	resume_run "$tunnel" --resume "gone session"
+	check "tunnel: a not-live resume creates a session" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
+
+	export FIND_RC=3
+	resume_run "$tunnel" --resume beta
+	check "tunnel: an ambiguous resume starts no session" "$(dtach_called)" "skipped"
+	check "tunnel: an ambiguous resume exits 3" "$(cat "$scratch/resume.rc")" "3"
+
+	unset CC_SESSIONS_BIN FIND_OUT FIND_RC STUB_OUT
 else
 	printf '  skip PTY-dependent gate checks — no script(1) available\n'
 fi

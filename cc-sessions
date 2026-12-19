@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# cc-sessions — list the live Claude sessions held by dtach, or find one.
+# cc-sessions — list the live Claude sessions held by dtach, find one, or
+# attach to the one a launcher was asked to resume.
 #
-#   cc-sessions                  list: socket, session id, attached clients, name
-#   cc-sessions --find <target>  print the one live session matching <target>
+#   cc-sessions                           list: socket, session id, attached clients, name
+#   cc-sessions --find <target>           print the one live session matching <target>
+#   cc-sessions --attach <who> [args...]  attach to the session [args...] resumes
 #
 # <target> is a session id (or a prefix of at least 8 characters), the name
 # Claude's registry carries for the session, or the custom title set with
@@ -10,14 +12,26 @@
 #
 #   <socket> <attached-count> <attached-ttys> <session-id> <name>
 #
-# and exits 0; exits 1 when no live dtach-held session matches and 3 when more
-# than one does. The cc-* launchers use it to attach to a session that is still
-# running instead of starting a second claude on it (see cc-env.sh).
+# --attach is the cc-* launchers' entry point (see cc-env.sh): [args...] are the
+# launcher's own arguments and <who> its name for messages. It reads the resume
+# target out of them (`--resume <t>`, `-r <t>`, `--resume=<t>`; `--fork-session`
+# asks for a copy and yields none) and attaches to that session when it is
+# still running under dtach, so the launcher does not start a second claude on
+# it. A session that already has a client attached gets a warning and a second
+# view — dtach mirrors clients, and refusing would block the recovery of a
+# session a dead tab still holds.
+#
+# Exit status, the same for --find and --attach:
+#   0  found (--find) / attached, and that view has ended (--attach)
+#   1  nothing to attach to: no resume target, or no live dtach-held match
+#   2  usage error or jq missing
+#   3  the target matches more than one live session
+#   4  the session was found but dtach could not attach to its socket
 #
 # A session is "dtach-held" when a process with an entry in Claude's session
 # registry (one <pid>.json per live session, see CC_SESSIONS_DIR below) has a
 # `dtach -A <socket>` server as its nearest ancestor. An attached client is any
-# other dtach process on that socket.
+# other dtach process on that socket. Socket paths with spaces are not supported.
 #
 # Does NOT source cc-env.sh: that would re-exec this command under dtach.
 
@@ -29,13 +43,32 @@ export PATH
 sessions_dir="${CC_SESSIONS_DIR:-$HOME/.claude/sessions}"
 projects_dir="${CC_PROJECTS_DIR:-$HOME/.claude/projects}"
 
-if ! command -v jq >/dev/null 2>&1; then
-	echo "cc-sessions: jq not found" >&2
-	exit 2
-fi
+# resume_target ARGS... — the session a launcher invocation asks to resume.
+resume_target() {
+	local prev="" arg found=""
+	for arg in "$@"; do
+		case "$arg" in
+		--fork-session)
+			return 0
+			;;
+		--resume=*)
+			found="${arg#--resume=}"
+			;;
+		-*) ;;
+		*)
+			case "$prev" in
+			--resume | -r) found="$arg" ;;
+			esac
+			;;
+		esac
+		prev="$arg"
+	done
+	printf '%s' "$found"
+}
 
 mode=list
 target=""
+who=""
 case "${1:-}" in
 "") ;;
 --find)
@@ -46,14 +79,46 @@ case "${1:-}" in
 		exit 2
 	fi
 	;;
+--attach)
+	mode=attach
+	who="${2:-}"
+	if [ -z "$who" ]; then
+		echo "cc-sessions: --attach needs the launcher's name" >&2
+		exit 2
+	fi
+	shift 2
+	target="$(resume_target "$@")"
+	# No resume target is the common launch; leave before the process scan.
+	[ -n "$target" ] || exit 1
+	;;
 *)
-	echo "usage: cc-sessions [--find <name|uuid>]" >&2
+	echo "usage: cc-sessions [--find <name|uuid> | --attach <who> [launcher args...]]" >&2
 	exit 2
 	;;
 esac
 
-# One row per dtach-held process: <pid> <socket> <attached-count> <ttys>.
-held="$(ps -eo pid=,ppid=,tty=,command= | awk '
+if ! command -v jq >/dev/null 2>&1; then
+	echo "cc-sessions: jq not found" >&2
+	exit 2
+fi
+
+# One row per process under a dtach server: <pid> <socket> <attached-count> <ttys>.
+# max_depth 3 = dtach server -> wrapper shell (cc-private-tunnel) -> claude, plus
+# one spare level; another claude on the way up means this is a child session
+# of the held one, not the held one.
+held="$(ps -eo pid=,ppid=,tty=,command= | awk -v max_depth=3 '
+	function socket_of(command,    rest, cut) {
+		if (index(command, "dtach -A ") != 1) return ""
+		rest = substr(command, 10)
+		cut = index(rest, " ")
+		return cut ? substr(rest, 1, cut - 1) : rest
+	}
+	function client_of(command,    rest, cut) {
+		if (index(command, "dtach -A ") != 1 && index(command, "dtach -a ") != 1) return ""
+		rest = substr(command, 10)
+		cut = index(rest, " ")
+		return cut ? substr(rest, 1, cut - 1) : rest
+	}
 	{
 		pid = $1; parent[pid] = $2; tty[pid] = $3
 		$1 = ""; $2 = ""; $3 = ""; sub(/^ +/, "")
@@ -61,103 +126,149 @@ held="$(ps -eo pid=,ppid=,tty=,command= | awk '
 	}
 	END {
 		for (pid in cmd) {
-			if (cmd[pid] ~ /^dtach /) continue
-			# Nearest dtach server up to three levels up (cc-private-tunnel puts
-			# its wrapper shell between dtach and claude). Another claude on the
-			# way means this is a child session of the held one, not the held one.
-			par = parent[pid]; found = 0
-			for (depth = 0; depth < 3 && (par in cmd); depth++) {
-				if (match(cmd[par], /^dtach -A [^ ]+\.sock/)) { found = 1; break }
+			sock = client_of(cmd[pid])
+			if (sock == "") continue
+			users[sock] = users[sock] " " pid
+		}
+		for (pid in cmd) {
+			if (index(cmd[pid], "dtach ") == 1) continue
+			par = parent[pid]; sock = ""
+			for (depth = 0; depth < max_depth && (par in cmd); depth++) {
+				sock = socket_of(cmd[par])
+				if (sock != "") break
 				if (cmd[par] ~ /^claude( |$)/) break
 				par = parent[par]
 			}
-			if (!found) continue
-			sock = substr(cmd[par], 10, RLENGTH - 9)
+			if (sock == "") continue
 			n = 0; ttys = ""
-			for (other in cmd) {
-				if (other == par) continue
-				if (index(cmd[other], "dtach -A " sock " ") != 1 && cmd[other] != "dtach -A " sock &&
-					index(cmd[other], "dtach -a " sock " ") != 1 && cmd[other] != "dtach -a " sock) continue
+			count = split(users[sock], others, " ")
+			for (i = 1; i <= count; i++) {
+				if (others[i] == par) continue
 				n++
-				ttys = ttys (ttys == "" ? "" : ",") tty[other]
+				ttys = ttys (ttys == "" ? "" : ",") tty[others[i]]
 			}
 			printf "%s\t%s\t%d\t%s\n", pid, sock, n, (ttys == "" ? "-" : ttys)
 		}
 	}' | sort -n)"
 
+# clean <text> — drop control characters, so a name cannot break the
+# tab-separated output or write escape sequences to the terminal.
+clean() {
+	printf '%s' "$1" | tr -d '\000-\037\177'
+}
+
 # custom_title <session-id> — the last /rename title in the transcript, if any.
-# Transcripts grow to hundreds of megabytes and this runs on every --resume, so
-# only the tail is read: Claude re-writes the title record throughout the
+# Transcripts grow to hundreds of megabytes and this runs on a --resume, so only
+# the tail is read: Claude re-writes the title record throughout the
 # transcript, and a session whose title is out of reach still resolves by id or
 # registry name.
 custom_title() {
-	local sid="$1" file hit
+	local sid="$1" file line
 	for file in "$projects_dir"/*/"$sid".jsonl; do
 		[ -f "$file" ] || continue
-		hit="$(tail -c 4000000 "$file" | grep -o '"customTitle":"[^"]*"' | tail -1 || true)"
-		if [ -n "$hit" ]; then
-			hit="${hit#\"customTitle\":\"}"
-			printf '%s' "${hit%\"}"
+		line="$(tail -c 4000000 "$file" | grep '"customTitle"' | tail -1 || true)"
+		[ -n "$line" ] || continue
+		line="$(printf '%s' "$line" | jq -r '.customTitle // empty' 2>/dev/null || true)"
+		if [ -n "$line" ]; then
+			clean "$line"
 			return 0
 		fi
 	done
 	return 0
 }
 
-rows=()
+# Registered sessions under dtach: <socket> <attached> <ttys> <session-id> <name>.
+# Only a process Claude registered is a session; its shells and helpers sit
+# under the same dtach server and carry no registry entry.
+sessions=()
 while IFS=$'\t' read -r pid sock attached ttys; do
 	[ -n "$pid" ] || continue
-	# Only a process Claude registered is a session; its shells and helpers
-	# sit under the same dtach server and carry no registry entry.
 	reg="$sessions_dir/$pid.json"
 	[ -f "$reg" ] || continue
-	sid="$(jq -r '.sessionId // ""' "$reg" 2>/dev/null || true)"
-	name="$(jq -r '.name // ""' "$reg" 2>/dev/null || true)"
+	sid="$(clean "$(jq -r '.sessionId // ""' "$reg" 2>/dev/null || true)")"
+	name="$(clean "$(jq -r '.name // ""' "$reg" 2>/dev/null || true)")"
+	sessions+=("$sock"$'\t'"$attached"$'\t'"$ttys"$'\t'"${sid:--}"$'\t'"${name:--}")
+done <<< "$held"
+
+# with_title <session row> — the row with its custom title as the name, when
+# the transcript carries one.
+with_title() {
+	local sock attached ttys sid name title
+	IFS=$'\t' read -r sock attached ttys sid name <<< "$1"
 	title=""
-	if [ -n "$sid" ]; then
+	if [ "$sid" != "-" ]; then
 		title="$(custom_title "$sid")"
 	fi
-	if [ "$mode" = find ]; then
-		match=no
-		if [ -n "$sid" ]; then
-			if [ "$target" = "$sid" ]; then
+	printf '%s\t%s\t%s\t%s\t%s' "$sock" "$attached" "$ttys" "$sid" "${title:-$name}"
+}
+
+rows=()
+if [ "${#sessions[@]}" -gt 0 ]; then
+	if [ "$mode" = list ]; then
+		for row in "${sessions[@]}"; do
+			rows+=("$(with_title "$row")")
+		done
+	else
+		# Session id and registry name first: they need no transcript read.
+		for row in "${sessions[@]}"; do
+			IFS=$'\t' read -r sock attached ttys sid name <<< "$row"
+			match=no
+			if [ "$target" = "$sid" ] || [ "$target" = "$name" ]; then
 				match=yes
 			elif [ "${#target}" -ge 8 ] && [[ "$target" =~ ^[0-9a-f-]+$ ]] && [ "${sid#"$target"}" != "$sid" ]; then
 				match=yes
 			fi
+			[ "$match" = yes ] || continue
+			rows+=("$(with_title "$row")")
+		done
+		# Then the /rename title, which lives only in the transcript.
+		if [ "${#rows[@]}" -eq 0 ]; then
+			for row in "${sessions[@]}"; do
+				titled="$(with_title "$row")"
+				[ "$target" = "$(printf '%s' "$titled" | cut -f 5)" ] || continue
+				rows+=("$titled")
+			done
 		fi
-		if [ -n "$title" ] && [ "$target" = "$title" ]; then
-			match=yes
-		fi
-		if [ -n "$name" ] && [ "$target" = "$name" ]; then
-			match=yes
-		fi
-		[ "$match" = yes ] || continue
 	fi
-	rows+=("$sock"$'\t'"$attached"$'\t'"$ttys"$'\t'"${sid:--}"$'\t'"${title:-${name:--}}")
-done <<< "$held"
-
-if [ "$mode" = find ]; then
-	case "${#rows[@]}" in
-	0) exit 1 ;;
-	1)
-		printf '%s\n' "${rows[0]}"
-		exit 0
-		;;
-	*)
-		echo "cc-sessions: \"$target\" matches ${#rows[@]} live sessions:" >&2
-		printf '  %s\n' "${rows[@]}" >&2
-		exit 3
-		;;
-	esac
 fi
 
-if [ "${#rows[@]}" -eq 0 ]; then
-	echo "cc-sessions: no live dtach sessions" >&2
+if [ "$mode" = list ]; then
+	if [ "${#rows[@]}" -eq 0 ]; then
+		echo "cc-sessions: no live dtach sessions" >&2
+		exit 0
+	fi
+	printf '%-34s %-36s %-8s %s\n' SOCKET SESSION ATTACHED NAME
+	for row in "${rows[@]}"; do
+		IFS=$'\t' read -r sock attached ttys sid name <<< "$row"
+		printf '%-34s %-36s %-8s %s\n' "$sock" "$sid" "$attached" "$name"
+	done
 	exit 0
 fi
-printf '%-34s %-36s %-8s %s\n' SOCKET SESSION ATTACHED NAME
-for row in "${rows[@]}"; do
-	IFS=$'\t' read -r sock attached ttys sid name <<< "$row"
-	printf '%-34s %-36s %-8s %s\n' "$sock" "$sid" "$attached" "$name"
-done
+
+case "${#rows[@]}" in
+0) exit 1 ;;
+1) ;;
+*)
+	echo "cc-sessions: \"$target\" matches ${#rows[@]} live sessions — resume by session id:" >&2
+	printf '  %s\n' "${rows[@]}" >&2
+	exit 3
+	;;
+esac
+
+if [ "$mode" = find ]; then
+	printf '%s\n' "${rows[0]}"
+	exit 0
+fi
+
+IFS=$'\t' read -r sock attached ttys sid name <<< "${rows[0]}"
+if [ "$attached" -gt 0 ]; then
+	echo "$who: session \"$name\" ($sid) is already attached on $ttys — attaching a second view" >&2
+fi
+# ctrl_l, not winch: Claude Code repaints on SIGWINCH only when the window size
+# changed, so a reattach from a same-sized window would show a blank screen.
+# Not exec: the status must stay distinguishable from "nothing to attach to".
+if ! dtach -a "$sock" -r ctrl_l; then
+	echo "$who: could not attach to $sock" >&2
+	exit 4
+fi
+exit 0
