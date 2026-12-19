@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.29.0
 
 - fix: exclude the six decommissioned quant VMs (`nuke-k3s-kafka-0/1/2`, `nuke-k3s-master-0/1/2`) from `virsh-start-all.sh` so a host reboot no longer starts them, and drop them from `remote-k3s-shutdown-nuke.sh` and `update-all.sh` (pssh exits non-zero for an unreachable host, which would abort both scripts under `errexit`). Kept shut down, disks kept until deliberately deleted. Task: 45b3f124-2e9e-4c43-a934-f88119885098
 - feat: `update-all.sh` also updates the sun k3s VMs (`sun-k3s-master-0.hm.benjamin-borbe.de`, `sun-k3s-worker-0.hm.benjamin-borbe.de`), alongside the sun host it already listed. Task: 45b3f124-2e9e-4c43-a934-f88119885098
