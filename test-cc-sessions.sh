@@ -34,8 +34,10 @@ mkdir -p "$stub" "$scratch/sessions" "$scratch/projects/proj"
 #   A  cc-90   client 90 + second client 95, server 100, claude 101
 #   B  cc-200  server 210 (no client), claude 211
 #   C  cc-300  tunnel: server 310, wrapper shell 311, claude 312, router 313, client 305
+#   D  cc-400  client 405 started by absolute path (as cc-reattach does), server 410, claude 411
 #   401 is a claude started BY session 101 (through its shell 400) — not held
 #   500 is a claude outside dtach
+#   611 sits four levels below its dtach server 607 — beyond max_depth, not held
 cat > "$stub/ps" <<'EOF'
 #!/usr/bin/env bash
 cat <<'TABLE'
@@ -52,6 +54,14 @@ cat <<'TABLE'
   311   310 ttys005  bash /x/cc-private-tunnel
   312   311 ttys005  claude --settings {} --model m
   313   311 ttys005  node /x/a2a-push-router.mjs
+  405    53 ttys010  /opt/homebrew/bin/dtach -a /tmp/d/cc-400.sock -r ctrl_l
+  410     1 ??       /opt/homebrew/bin/dtach -A /tmp/d/cc-400.sock -r winch -z env CC_DETACHED=1 /x/cc-private
+  411   410 ttys011  claude --settings {} --model m
+  607     1 ??       dtach -A /tmp/d/cc-600.sock -r winch -z env CC_DETACHED=1 /x/cc-private
+  608   607 ttys012  sh -c wrapper1
+  609   608 ttys012  sh -c wrapper2
+  610   609 ttys012  sh -c wrapper3
+  611   610 ttys012  claude --settings {} --model m
   500     2 ttys006  claude --settings {} --model m
 TABLE
 EOF
@@ -63,11 +73,15 @@ reg() { # reg <pid> <session-id> <name>
 sid_a="aaaaaaaa-1111-4111-8111-111111111111"
 sid_b="bbbbbbbb-2222-4222-8222-222222222222"
 sid_c="cccccccc-3333-4333-8333-333333333333"
+sid_d="dddddddd-4444-4444-8444-444444444444"
+sid_e="eeeeeeee-5555-4555-8555-555555555555"
 reg 101 "$sid_a" "alpha"
 reg 211 "$sid_b" "beta"
 reg 312 "$sid_c" "beta"
-reg 401 "dddddddd-4444-4444-8444-444444444444" "child"
-reg 500 "eeeeeeee-5555-4555-8555-555555555555" "outside"
+reg 411 "$sid_d" "delta"
+reg 611 "$sid_e" "deep"
+reg 401 "ffffffff-4444-4444-8444-444444444444" "child"
+reg 500 "99999999-5555-4555-8555-555555555555" "outside"
 printf '%s\n' '{"type":"custom-title","customTitle":"say \"hi\" twice"}' > "$scratch/projects/proj/$sid_b.jsonl"
 printf '%s\n' '{"type":"custom-title","customTitle":"first title"}' \
 	'{"type":"user"}' \
@@ -111,6 +125,11 @@ check "the client's tty is reported" "$(field 3 "$line")" "ttys009"
 check "a name two live sessions share is ambiguous" "$(run --find beta | tail -1)" "rc=3"
 check "a claude started by a held session is not held" "$(run --find child | tail -1)" "rc=1"
 check "a claude outside dtach is not held" "$(run --find outside | tail -1)" "rc=1"
+line="$(run --find delta | sed -n '1p')"
+check "a path-qualified dtach client is counted" "$(field 2 "$line")" "1"
+check "a path-qualified client's tty is reported" "$(field 3 "$line")" "ttys010"
+check "a path-qualified dtach server is still a server" "$(field 1 "$line")" "/tmp/d/cc-400.sock"
+check "a session four levels below dtach is not held" "$(run --find deep | tail -1)" "rc=1"
 check "an unknown name exits 1" "$(run --find nosuch | tail -1)" "rc=1"
 check "--find without a target is a usage error" "$(run --find | tail -1)" "rc=2"
 
@@ -168,7 +187,7 @@ echo "cc-sessions list:"
 
 out="$(run)"
 check "list exits 0" "$(printf '%s' "$out" | tail -1)" "rc=0"
-check "list has a header and one row per held session" "$(printf '%s\n' "$out" | grep -c 'cc-[0-9]*\.sock')" "3"
+check "list has a header and one row per held session" "$(printf '%s\n' "$out" | grep -c 'cc-[0-9]*\.sock')" "4"
 check "list shows the custom title" "$(printf '%s\n' "$out" | grep -c 'cc-90\.sock.*renamed one$')" "1"
 
 mkdir -p "$scratch/none"

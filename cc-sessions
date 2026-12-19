@@ -123,6 +123,9 @@ held="$(ps -eo pid=,ppid=,tty=,command= | awk -v max_depth=3 '
 		pid = $1; parent[pid] = $2; tty[pid] = $3
 		$1 = ""; $2 = ""; $3 = ""; sub(/^ +/, "")
 		cmd[pid] = $0
+		# cc-reattach and a manual `dtach -a` may invoke the binary by its
+		# absolute path; normalise it so a client is counted whatever argv[0] is.
+		sub(/^[^ ]*\/dtach /, "dtach ", cmd[pid])
 	}
 	END {
 		for (pid in cmd) {
