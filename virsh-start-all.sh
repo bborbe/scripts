@@ -7,9 +7,20 @@ set -o errtrace
 
 # VMs deliberately NOT started by this script -- i.e. not part of the set that
 # normally runs. Start them by hand with `virsh start <vm>` when needed.
-# Empty since 2026-11-15: nuke-boss, nuke-workspace, nuke-k3s-agent-0,
-# nuke-k3s-dev-0 and nuke-k3s-prod-0 were undefined and their LVs removed.
-EXCLUDE=()
+# Since 2026-12-19 the six legacy quant VMs (Kafka migrated to the per-env
+# clusters; quant decommissioned): kept shut down, disks kept for a few weeks
+# until they are deliberately deleted. Do NOT remove them from here before the
+# disks are gone.
+# 2026-11-15: nuke-boss, nuke-workspace, nuke-k3s-agent-0, nuke-k3s-dev-0 and
+# nuke-k3s-prod-0 were undefined and their LVs removed.
+EXCLUDE=(
+  nuke-k3s-kafka-0
+  nuke-k3s-kafka-1
+  nuke-k3s-kafka-2
+  nuke-k3s-master-0
+  nuke-k3s-master-1
+  nuke-k3s-master-2
+)
 
 for vm in $(virsh list --state-shutoff --name); do
   skip=0
