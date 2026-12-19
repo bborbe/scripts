@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.31.0
 
 - feat: `cc-env.sh` and `cc-private-tunnel` replace the tmux `CC_TMUX` gate with a `dtach` gate (`CC_DETACH`, default on): the launcher runs under `dtach -A /tmp/cc-detach-<uid>/cc-<pid>.sock -r winch -z env CC_DETACHED=1 "$0" "$@"`, so a terminal crash leaves the session alive and `cc-reattach` reattaches every surviving socket into a WezTerm tab (`dtach -a <socket> -r winch`). dtach only holds the PTY — no terminal emulation — so mouse selection + Cmd+C/Cmd+V, Shift+Enter, hyperlinks and scrollback behave like plain Claude Code; `FORCE_HYPERLINK` is now exported only when `TMUX` is set. Task: 5f2d5b8e-4a4f-4a7f-9e1f-2d3c4b5a6e7f
 
