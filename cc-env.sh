@@ -97,11 +97,53 @@ unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 # is not a TTY (a headless spawn stays outside dtach).
 # dtach executes the command directly (no shell), so arguments pass through
 # without shell quoting. The socket is one per launcher process: cc-<pid>.sock.
+#
+# Resume of a live session: `--resume <name|uuid>` (or `-r`, `--resume=`) for a
+# session that is still running under dtach attaches to it instead of starting
+# a second claude, which Claude refuses ("is running in the background").
+# cc-sessions resolves the target; when the session already has a client
+# attached the gate warns and attaches anyway — dtach mirrors clients, and
+# refusing would block the recovery of a session a dead tab still holds.
+# `--fork-session` asks for a copy, so it always takes the create path.
+_cc_resume_target() {
+	local _cc_prev="" _cc_arg _cc_target=""
+	for _cc_arg in "$@"; do
+		case "$_cc_arg" in
+		--fork-session)
+			return 0
+			;;
+		--resume=*)
+			_cc_target="${_cc_arg#--resume=}"
+			;;
+		-*) ;;
+		*)
+			case "$_cc_prev" in
+			--resume | -r) _cc_target="$_cc_arg" ;;
+			esac
+			;;
+		esac
+		_cc_prev="$_cc_arg"
+	done
+	printf '%s' "$_cc_target"
+}
+
 _cc_detach_gate() {
 	[ -z "${CC_DETACHED:-}" ] || return 0
 	[ "${CC_DETACH:-1}" = 1 ] || return 0
 	command -v dtach >/dev/null 2>&1 || return 0
 	[ -t 0 ] || return 0
+	local _cc_target _cc_found _cc_sock _cc_attached _cc_ttys _cc_sid _cc_name
+	_cc_target="$(_cc_resume_target "$@")"
+	if [ -n "$_cc_target" ] &&
+		_cc_found="$("${CC_SESSIONS_BIN:-$CC_SCRIPTS_DIR/cc-sessions}" --find "$_cc_target")"; then
+		IFS=$'\t' read -r _cc_sock _cc_attached _cc_ttys _cc_sid _cc_name <<< "$_cc_found"
+		if [ -n "$_cc_sock" ]; then
+			if [ "${_cc_attached:-0}" -gt 0 ]; then
+				echo "$(basename "$0"): session \"$_cc_name\" ($_cc_sid) is already attached on $_cc_ttys — attaching a second view" >&2
+			fi
+			exec dtach -a "$_cc_sock" -r ctrl_l
+		fi
+	fi
 	local _cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
 	mkdir -p "$_cc_dir"
 	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"

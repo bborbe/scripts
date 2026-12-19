@@ -43,7 +43,38 @@ set -euo pipefail
 # EXIT trap below kill the router while the session's claude keeps running.
 # Default on; set CC_DETACH=0 to opt out. Skipped when dtach is not installed
 # or stdin is not a TTY.
+#
+# `--resume <name|uuid>` for a session still running under dtach attaches to it
+# instead of starting a second wrapper (same rule as cc-env.sh's gate).
 if [ -z "${CC_DETACHED:-}" ] && [ "${CC_DETACH:-1}" = 1 ] && command -v dtach >/dev/null 2>&1 && [ -t 0 ]; then
+	_cc_target=""
+	_cc_prev=""
+	for _cc_arg in "$@"; do
+		case "$_cc_arg" in
+		--fork-session)
+			_cc_target=""
+			break
+			;;
+		--resume=*) _cc_target="${_cc_arg#--resume=}" ;;
+		-*) ;;
+		*)
+			case "$_cc_prev" in
+			--resume | -r) _cc_target="$_cc_arg" ;;
+			esac
+			;;
+		esac
+		_cc_prev="$_cc_arg"
+	done
+	if [ -n "$_cc_target" ] &&
+		_cc_found="$("${CC_SESSIONS_BIN:-$(dirname "${BASH_SOURCE[0]}")/cc-sessions}" --find "$_cc_target")"; then
+		IFS=$'\t' read -r _cc_sock _cc_attached _cc_ttys _cc_sid _cc_name <<< "$_cc_found"
+		if [ -n "$_cc_sock" ]; then
+			if [ "${_cc_attached:-0}" -gt 0 ]; then
+				echo "$(basename "$0"): session \"$_cc_name\" ($_cc_sid) is already attached on $_cc_ttys — attaching a second view" >&2
+			fi
+			exec dtach -a "$_cc_sock" -r ctrl_l
+		fi
+	fi
 	_cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
 	mkdir -p "$_cc_dir"
 	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"

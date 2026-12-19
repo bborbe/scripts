@@ -30,11 +30,14 @@ check() { # check <description> <got> <want>
 have_pty=yes
 command -v script >/dev/null 2>&1 || have_pty=no
 
+# stdin is pinned to /dev/null: BSD script(1) refuses to start when its stdin is
+# a socket ("tcgetattr/ioctl: Operation not supported on socket"), which is
+# what some CI runners and agent shells hand the test.
 run_pty() { # run_pty <shell-command-string>
-	if script -q -c true /dev/null >/dev/null 2>&1; then
-		script -q -c "$1" /dev/null >/dev/null 2>&1
+	if script -q -c true /dev/null >/dev/null 2>&1 </dev/null; then
+		script -q -c "$1" /dev/null >/dev/null 2>&1 </dev/null
 	else
-		script -q /dev/null bash -c "$1" >/dev/null 2>&1
+		script -q /dev/null bash -c "$1" >/dev/null 2>&1 </dev/null
 	fi
 }
 
@@ -149,6 +152,82 @@ if [ "$have_pty" = yes ]; then
 	run_pty "bash '$scratch/source-probe.sh' '$here' 1 '' set"
 	unset STUB_OUT
 	check "CC_DETACHED set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+
+	# --- resume of a live session attaches instead of creating --------------
+
+	# Calls the gate with the arguments after the first two. cc-sessions is a
+	# stub: it records its arguments and prints FIND_LINE, or exits 1 without one.
+	cat > "$scratch/resume-probe.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+CC_DETACH=0
+# shellcheck disable=SC1091
+source "$1/cc-env.sh"
+export CC_DETACH=1
+unset CC_DETACHED
+PATH="$2:$PATH"
+export PATH
+_cc_detach_gate "${@:3}"
+echo AFTER
+EOF
+	cat > "$stub/cc-sessions" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$FIND_OUT"
+[ -n "${FIND_LINE:-}" ] || exit 1
+printf '%s\n' "$FIND_LINE"
+EOF
+	chmod +x "$stub/cc-sessions"
+	export CC_SESSIONS_BIN="$stub/cc-sessions"
+	export FIND_OUT="$scratch/find.out"
+	export STUB_OUT="$scratch/stub.out"
+
+	resume_run() { # resume_run <launcher args...> — fills stub.out, find.out, resume.err
+		local quoted
+		printf -v quoted '%q ' "$@"
+		rm -f "$scratch/stub.out" "$scratch/find.out" "$scratch/resume.err"
+		run_pty "bash '$scratch/resume-probe.sh' '$here' '$stub' $quoted 2>'$scratch/resume.err'"
+	}
+	dtach_args() { tr '\n' ' ' < "$scratch/stub.out" 2>/dev/null | sed 's/ $//'; }
+	find_args() { tr '\n' ' ' < "$scratch/find.out" 2>/dev/null | sed 's/ $//'; }
+
+	live="$(printf '/tmp/d/cc-7.sock\t0\t-\tabc-sid\tmy session')"
+	export FIND_LINE="$live"
+	resume_run --resume "my session"
+	check "resume of a live session attaches to its socket" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
+	check "the resume target is looked up" "$(find_args)" "--find my session"
+	check "an unattached session attaches without a warning" "$(grep -c 'already attached' "$scratch/resume.err" || true)" "0"
+
+	resume_run --resume=abc-sid
+	check "--resume=<id> attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
+	check "--resume=<id> looks up the id" "$(find_args)" "--find abc-sid"
+
+	resume_run -r abc-sid
+	check "-r <id> attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
+
+	FIND_LINE="$(printf '/tmp/d/cc-7.sock\t1\tttys023\tabc-sid\tmy session')"
+	export FIND_LINE
+	resume_run --resume "my session"
+	check "an already attached session still attaches" "$(dtach_args)" "-a /tmp/d/cc-7.sock -r ctrl_l"
+	check "an already attached session warns with the tty" "$(grep -c 'session "my session" (abc-sid) is already attached on ttys023' "$scratch/resume.err" || true)" "1"
+
+	export FIND_LINE="$live"
+	resume_run --resume "my session" --fork-session
+	check "--fork-session never attaches" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
+	check "--fork-session skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
+
+	resume_run -n "some title"
+	check "a launch without --resume skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
+	check "a launch without --resume creates a session" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
+
+	resume_run --resume
+	check "a bare --resume (picker) skips the lookup" "$([ -e "$scratch/find.out" ] && echo called || echo skipped)" "skipped"
+
+	unset FIND_LINE
+	resume_run --resume "gone session"
+	check "resume of a session that is not live creates one" "$(sed -n '1p' "$scratch/stub.out" 2>/dev/null)" "-A"
+	check "the not-live resume keeps its arguments" "$(sed -n '9,10p' "$scratch/stub.out" 2>/dev/null | tr '\n' ' ')" "--resume gone session "
+
+	unset CC_SESSIONS_BIN FIND_OUT STUB_OUT
 else
 	printf '  skip PTY-dependent gate checks — no script(1) available\n'
 fi
@@ -234,8 +313,8 @@ printf 'not a socket\n' > "$scratch/rt-dir/cc-333.sock"
 rm -f "$scratch/rt.log"
 rt_out="$(RT_LOG="$scratch/rt.log" CC_DETACH_DIR="$scratch/rt-dir" PATH="$rt:$PATH" bash "$here/cc-reattach" 2>&1)"
 check "two sockets spawn two tabs" "$(wc -l < "$scratch/rt.log" | tr -d ' ')" "2"
-check "first spawn attaches cc-111" "$(sed -n '1p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-111.sock -r winch"
-check "second spawn attaches cc-222" "$(sed -n '2p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-222.sock -r winch"
+check "first spawn attaches cc-111" "$(sed -n '1p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-111.sock -r ctrl_l"
+check "second spawn attaches cc-222" "$(sed -n '2p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-222.sock -r ctrl_l"
 case "$rt_out" in
 *"cc-reattach: cc-111 -> pane 42"*"cc-reattach: cc-222 -> pane 42"*) out_ok=yes ;;
 *) out_ok=no ;;

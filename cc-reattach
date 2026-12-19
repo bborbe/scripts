@@ -2,9 +2,10 @@
 # cc-reattach — reattach every surviving dtach session into its own WezTerm tab.
 #
 # Each live dtach socket in the detach directory (/tmp/cc-detach-<uid>/cc-*.sock)
-# gets a new tab running `dtach -a <socket> -r winch`, so after a terminal crash
+# gets a new tab running `dtach -a <socket> -r ctrl_l`, so after a terminal crash
 # or restart one command brings every surviving session back into a tab. WezTerm
-# is the target terminal (Ghostty reattach is a manual `dtach -a <socket>`).
+# is the target terminal (in Ghostty use `cc-* --resume <name|uuid>`, which attaches
+# to a live session; `cc-sessions` lists them).
 #
 # Does NOT source cc-env.sh: once the CC_DETACH default is on, sourcing it
 # outside a session would re-exec this command under dtach (see cc-env.sh).
@@ -39,7 +40,7 @@ rc=0
 for socket in "${sockets[@]}"; do
 	[ -S "$socket" ] || continue
 	name="$(basename "$socket" .sock)"
-	if pane=$(wezterm cli spawn -- "$dtach_bin" -a "$socket" -r winch); then
+	if pane=$(wezterm cli spawn -- "$dtach_bin" -a "$socket" -r ctrl_l); then
 		echo "cc-reattach: $name -> pane $pane"
 	else
 		echo "cc-reattach: failed to spawn tab for $name" >&2
