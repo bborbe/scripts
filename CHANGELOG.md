@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.30.0
 
 - feat: `cc-env.sh` exports `FORCE_HYPERLINK=1` so Claude Code emits OSC 8 hyperlinks inside tmux-wrapped sessions — its terminal check does not recognise tmux (`TERM_PROGRAM=tmux`, `TERM=tmux-256color`) and rendered links as plain text; tmux 3.8 passes OSC 8 through to the outer terminal. Task: c5a0795c-320b-4bb1-aba7-ad406f40e2dd
 
