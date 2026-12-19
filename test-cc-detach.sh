@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+#
+# Tests for the CC_DETACH gate in cc-env.sh / cc-private-tunnel and for cc-reattach.
+#
+# Usage: bash test-cc-detach.sh   (exit 0 = all pass)
+#
+# The gate is exercised with a stub `dtach` first on PATH: the TTY path runs
+# under `script` (BSD `script` on macOS), the non-TTY path runs in the current
+# shell.
+
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+pass=0
+fail=0
+
+check() { # check <description> <got> <want>
+	if [ "$2" = "$3" ]; then
+		pass=$((pass + 1))
+		printf '  ok   %s\n' "$1"
+	else
+		fail=$((fail + 1))
+		printf '  FAIL %s — got [%s] want [%s]\n' "$1" "$2" "$3"
+	fi
+}
+
+have_pty=yes
+command -v script >/dev/null 2>&1 || have_pty=no
+
+run_pty() { # run_pty <shell-command-string>
+	if script -q -c true /dev/null >/dev/null 2>&1; then
+		script -q -c "$1" /dev/null >/dev/null 2>&1
+	else
+		script -q /dev/null bash -c "$1" >/dev/null 2>&1
+	fi
+}
+
+# --- stubs -----------------------------------------------------------------
+
+stub="$scratch/stub"
+mkdir -p "$stub" "$scratch/empty"
+
+cat > "$stub/dtach" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$STUB_OUT"
+exit 0
+EOF
+chmod +x "$stub/dtach"
+
+# --- gate ------------------------------------------------------------------
+
+# Sources cc-env.sh with CC_DETACH=0 (so the gate does not fire at source time),
+# then optionally calls the gate directly with CC_DETACH=1 and the stub first.
+cat > "$scratch/gate-probe.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+CC_DETACH=0
+# shellcheck disable=SC1091
+source "$1/cc-env.sh"
+if [ "${CALL_GATE:-0}" = 1 ]; then
+	export CC_DETACH=1
+	unset CC_DETACHED
+	PATH="$2:$PATH"
+	export PATH
+	_cc_detach_gate "a b" 'c$d' 'e;f'
+fi
+echo AFTER
+EOF
+
+# Sources cc-env.sh with the given CC_DETACH ("unset" leaves it unset), the
+# given CC_DETACHED ("unset" leaves it unset) and no TMUX; the gate runs at
+# source time. $4 is an optional PATH prefix.
+cat > "$scratch/source-probe.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+if [ "${2:-}" = "unset" ]; then
+	unset CC_DETACH
+else
+	export CC_DETACH="${2:-}"
+fi
+if [ "${4:-}" = "set" ]; then
+	export CC_DETACHED=1
+else
+	unset CC_DETACHED
+fi
+unset TMUX
+PATH="${3:-}:$PATH"
+export PATH
+# shellcheck disable=SC1091
+source "$1/cc-env.sh"
+echo AFTER
+EOF
+
+echo "CC_DETACH gate:"
+
+check "cc-env.sh calls the gate at source time" "$(grep -c '^_cc_detach_gate "\$@"$' "$here/cc-env.sh")" "1"
+check "cc-env.sh no longer gates on tmux" "$(grep -c 'tmux new-session' "$here/cc-env.sh")" "0"
+
+if [ "$have_pty" = yes ]; then
+	# default on (TTY): dtach receives the argv directly (no shell re-parse)
+	rm -f "$scratch/stub.out"
+	export STUB_OUT="$scratch/stub.out"
+	export CC_DETACH_DIR="$scratch/detach"
+	run_pty "CALL_GATE=1 bash '$scratch/gate-probe.sh' '$here' '$stub'"
+	unset STUB_OUT
+	args=()
+	while IFS= read -r line; do args+=("$line"); done < "$scratch/stub.out"
+	check "default on re-execs dtach -A" "${args[0]:-} ${args[1]:+set}" "-A set"
+	case "${args[1]:-}" in
+	"$scratch/detach"/cc-*.sock) sock_ok=yes ;;
+	*) sock_ok=no ;;
+	esac
+	check "socket lives under CC_DETACH_DIR as cc-<pid>.sock" "$sock_ok" "yes"
+	check "dtach redraw is winch" "${args[2]:-} ${args[3]:-}" "-r winch"
+	check "dtach disables suspend key" "${args[4]:-}" "-z"
+	check "dtach passes CC_DETACHED=1 marker" "${args[5]:-} ${args[6]:-}" "env CC_DETACHED=1"
+	check "launcher path is the command" "${args[7]:-}" "$scratch/gate-probe.sh"
+	check "arg with space passes intact" "${args[8]:-}" "a b"
+	check "arg with \$ passes intact" "${args[9]:-}" 'c$d'
+	check "arg with ; passes intact" "${args[10]:-}" 'e;f'
+
+	# source-time default-on path, where the stub wins over any real dtach
+	resolved="$(PATH="$stub:$PATH" CC_DETACH=0 bash -c '
+		# shellcheck disable=SC1091
+		source "$1/cc-env.sh"; command -v dtach' _ "$here" 2>/dev/null || true)"
+	if [ "$resolved" = "$stub/dtach" ]; then
+		rm -f "$scratch/stub.out"
+		export STUB_OUT="$scratch/stub.out"
+		run_pty "bash '$scratch/source-probe.sh' '$here' unset '$stub'"
+		unset STUB_OUT
+		check "source-time default-on re-execs dtach" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "called"
+	else
+		printf '  skip source-time default-on probe — real dtach shadows the stub (%s)\n' "${resolved:-none}"
+	fi
+
+	# CC_DETACH=0 opts out: no dtach call
+	rm -f "$scratch/stub.out"
+	export STUB_OUT="$scratch/stub.out"
+	run_pty "bash '$scratch/source-probe.sh' '$here' 0"
+	unset STUB_OUT
+	check "CC_DETACH=0 does not re-exec dtach" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+
+	# CC_DETACHED set (already inside dtach): no nesting
+	rm -f "$scratch/stub.out"
+	export STUB_OUT="$scratch/stub.out"
+	run_pty "bash '$scratch/source-probe.sh' '$here' 1 '' set"
+	unset STUB_OUT
+	check "CC_DETACHED set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+else
+	printf '  skip PTY-dependent gate checks — no script(1) available\n'
+fi
+
+# no dtach on PATH: skipped
+notmux="$(STUB_OUT="$scratch/stub.out" bash -c '
+	CC_DETACH=0
+	# shellcheck disable=SC1091
+	source "$1/cc-env.sh"
+	export CC_DETACH=1
+	unset CC_DETACHED TMUX
+	PATH="$2"
+	export PATH
+	_cc_detach_gate "notmux" && echo AFTER
+' _ "$here" "$scratch/empty" 2>/dev/null | tail -1)"
+check "dtach missing skips the gate" "$notmux" "AFTER"
+
+# no TTY: skipped (plain shell, not a pty)
+notty="$(STUB_OUT="$scratch/stub.out" bash -c '
+	CC_DETACH=0
+	# shellcheck disable=SC1091
+	source "$1/cc-env.sh"
+	export CC_DETACH=1
+	unset CC_DETACHED TMUX
+	PATH="$2:$PATH"
+	export PATH
+	_cc_detach_gate "notty" </dev/null && echo AFTER
+' _ "$here" "$stub" 2>/dev/null | tail -1)"
+check "no TTY skips the gate" "$notty" "AFTER"
+
+check "cc-private-tunnel carries the same gate" "$(grep -c 'exec dtach -A "\$_cc_dir/cc-\$\$.sock" -r winch -z env CC_DETACHED=1 "\$0" "\$@"' "$here/cc-private-tunnel")" "1"
+
+# --- FORCE_HYPERLINK scoping ------------------------------------------------
+
+force_env() { # force_env <TMUX value or "unset">
+	bash -c '
+		CC_DETACH=0
+		if [ "$2" = unset ]; then unset TMUX; else export TMUX="$2"; fi
+		unset FORCE_HYPERLINK
+		# shellcheck disable=SC1091
+		source "$1/cc-env.sh"
+		printf "%s" "${FORCE_HYPERLINK:-unset}"
+	' _ "$here" "$1"
+}
+check "FORCE_HYPERLINK is unset outside tmux" "$(force_env unset)" "unset"
+check "FORCE_HYPERLINK is 1 inside tmux" "$(force_env /tmp/tmux-501/default,1,0)" "1"
+
+# --- cc-reattach -----------------------------------------------------------
+
+rt="$scratch/rt"
+mkdir -p "$rt"
+cat > "$rt/dtach" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "$rt/dtach"
+cat > "$rt/wezterm" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$RT_LOG"
+if [ "${RT_SPAWN_FAIL:-0}" = 1 ]; then
+	exit 1
+fi
+printf '42\n'
+EOF
+chmod +x "$rt/wezterm"
+
+mksock() { # mksock <path>
+	python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$1"
+}
+
+echo "cc-reattach:"
+
+mkdir -p "$scratch/rt-empty"
+rt_empty="$(RT_LOG="$scratch/rt.log" CC_DETACH_DIR="$scratch/rt-empty" PATH="$rt:$PATH" bash "$here/cc-reattach" 2>&1; echo "rc=$?")"
+check "no sockets exits 0 with message" "$rt_empty" "cc-reattach: no dtach sessions to reattach
+rc=0"
+check "no sockets spawns no tab" "$([ -e "$scratch/rt.log" ] && echo called || echo skipped)" "skipped"
+
+mkdir -p "$scratch/rt-dir"
+mksock "$scratch/rt-dir/cc-111.sock"
+mksock "$scratch/rt-dir/cc-222.sock"
+printf 'not a socket\n' > "$scratch/rt-dir/cc-333.sock"
+rm -f "$scratch/rt.log"
+rt_out="$(RT_LOG="$scratch/rt.log" CC_DETACH_DIR="$scratch/rt-dir" PATH="$rt:$PATH" bash "$here/cc-reattach" 2>&1)"
+check "two sockets spawn two tabs" "$(wc -l < "$scratch/rt.log" | tr -d ' ')" "2"
+check "first spawn attaches cc-111" "$(sed -n '1p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-111.sock -r winch"
+check "second spawn attaches cc-222" "$(sed -n '2p' "$scratch/rt.log")" "cli spawn -- $rt/dtach -a $scratch/rt-dir/cc-222.sock -r winch"
+case "$rt_out" in
+*"cc-reattach: cc-111 -> pane 42"*"cc-reattach: cc-222 -> pane 42"*) out_ok=yes ;;
+*) out_ok=no ;;
+esac
+check "prints session -> pane lines" "$out_ok" "yes"
+
+rm -f "$scratch/rt.log"
+rt_fail="$(RT_LOG="$scratch/rt.log" RT_SPAWN_FAIL=1 CC_DETACH_DIR="$scratch/rt-dir" PATH="$rt:$PATH" bash "$here/cc-reattach" >/dev/null 2>&1; echo "rc=$?")"
+check "spawn failure exits 1" "$rt_fail" "rc=1"
+
+echo "pass=$pass fail=$fail"
+[ "$fail" -eq 0 ]

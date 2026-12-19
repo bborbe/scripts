@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- feat: `cc-env.sh` exports `FORCE_HYPERLINK=1` so Claude Code emits OSC 8 hyperlinks inside tmux-wrapped sessions — its terminal check does not recognise tmux (`TERM_PROGRAM=tmux`, `TERM=tmux-256color`) and rendered links as plain text; tmux 3.8 passes OSC 8 through to the outer terminal. Task: c5a0795c-320b-4bb1-aba7-ad406f40e2dd
+- feat: `cc-env.sh` and `cc-private-tunnel` replace the tmux `CC_TMUX` gate with a `dtach` gate (`CC_DETACH`, default on): the launcher runs under `dtach -A /tmp/cc-detach-<uid>/cc-<pid>.sock -r winch -z env CC_DETACHED=1 "$0" "$@"`, so a terminal crash leaves the session alive and `cc-reattach` reattaches every surviving socket into a WezTerm tab (`dtach -a <socket> -r winch`). dtach only holds the PTY — no terminal emulation — so mouse selection + Cmd+C/Cmd+V, Shift+Enter, hyperlinks and scrollback behave like plain Claude Code; `FORCE_HYPERLINK` is now exported only when `TMUX` is set. Task: 5f2d5b8e-4a4f-4a7f-9e1f-2d3c4b5a6e7f
+- feat: `cc-env.sh` exports `FORCE_HYPERLINK=1` when `TMUX` is set so Claude Code emits OSC 8 hyperlinks inside tmux sessions — its terminal check does not recognise tmux (`TERM_PROGRAM=tmux`, `TERM=tmux-256color`) and rendered links as plain text; tmux 3.8 passes OSC 8 through to the outer terminal. Task: c5a0795c-320b-4bb1-aba7-ad406f40e2dd
 
 ## v0.29.1
 

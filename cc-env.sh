@@ -13,9 +13,11 @@ export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1
 
 # Claude Code gates OSC 8 hyperlinks on terminal detection, and inside tmux it
 # sees TERM_PROGRAM=tmux / TERM=tmux-256color — not recognised, so links render
-# as plain text. Force hyperlinks on; tmux 3.8 passes OSC 8 through to the
-# outer terminal (Ghostty/WezTerm advertise the hyperlinks feature).
-export FORCE_HYPERLINK=1
+# as plain text. Force hyperlinks on only inside tmux; a session started under
+# the dtach gate below talks to Ghostty/WezTerm directly and needs no override.
+if [ -n "${TMUX:-}" ]; then
+	export FORCE_HYPERLINK=1
+fi
 
 CC_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -84,26 +86,27 @@ PATH="$_cc_kept_joined"
 export PATH
 unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 
-# CC_TMUX — run the launcher inside a tmux session so it survives the terminal
-# GUI's death and can be detached and reattached across Ghostty and WezTerm.
+# CC_DETACH — run the launcher under dtach so it survives the terminal GUI's
+# death and can be reattached from Ghostty or WezTerm. dtach only holds the
+# PTY: it does no terminal emulation, so mouse selection, Cmd+C/Cmd+V,
+# Shift+Enter, hyperlinks and scrollback behave exactly like plain Claude Code.
 # Sourced by a launcher, so "$0" is the launcher path and "$@" its arguments.
-# `TMUX` set means we are already inside tmux — never nest. Default on; set
-# CC_TMUX=0 to opt out. Skipped when tmux is not installed or stdin is not a
-# TTY (a headless spawn stays outside tmux).
-# tmux joins a new-session command's arguments with spaces and runs the result
-# through the default shell, so the launcher invocation is quoted into one
-# shell command string — otherwise arguments with spaces or metacharacters
-# would be split or re-parsed.
-_cc_tmux_gate() {
-	[ -z "${TMUX:-}" ] || return 0
-	[ "${CC_TMUX:-1}" = 1 ] || return 0
-	command -v tmux >/dev/null 2>&1 || return 0
+# `CC_DETACHED` set means we are already inside a dtach session — never nest
+# (dtach sets no env var of its own, so the gate passes the marker in). Default
+# on; set CC_DETACH=0 to opt out. Skipped when dtach is not installed or stdin
+# is not a TTY (a headless spawn stays outside dtach).
+# dtach executes the command directly (no shell), so arguments pass through
+# without shell quoting. The socket is one per launcher process: cc-<pid>.sock.
+_cc_detach_gate() {
+	[ -z "${CC_DETACHED:-}" ] || return 0
+	[ "${CC_DETACH:-1}" = 1 ] || return 0
+	command -v dtach >/dev/null 2>&1 || return 0
 	[ -t 0 ] || return 0
-	local _cc_cmd
-	printf -v _cc_cmd '%q ' "$0" "$@"
-	exec tmux new-session -A -s "cc-$$" "$_cc_cmd"
+	local _cc_dir="${CC_DETACH_DIR:-/tmp/cc-detach-$(id -u)}"
+	mkdir -p "$_cc_dir"
+	exec dtach -A "$_cc_dir/cc-$$.sock" -r winch -z env CC_DETACHED=1 "$0" "$@"
 }
-_cc_tmux_gate "$@"
+_cc_detach_gate "$@"
 
 # cc_hold_hand_resume ARGS... — when a launcher is invoked with `--resume <uuid>`
 # (or `--resume=<uuid>`), mark that session HELD in claude-wrapper's session-holds
