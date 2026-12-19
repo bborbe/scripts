@@ -26,11 +26,12 @@ export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 # others vanish. The pin keeps the launcher authoritative over ambient state.
 export CLAUDE_CONFIG_DIR="$HOME/.claude"
 export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-seibert"
-# Bind the supervisor to the SEIBERT-family daemon on 18091. The private daemon on
-# 18090 refuses every seibert-vault row with `vault-mismatch`, and supervisor scripts
-# default SUPERVISOR_WRAPPER_URL to 18090 — so both the MCP tool (mcp-seibert-*.json)
-# and the wrapper reach must point here.
-export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18091}"
+# Bind the supervisor to the wrapper daemon on 18090 — the only claude-wrapper
+# daemon on this machine (com.github.bborbe.claude-wrapper, launchd plist) listens
+# there and serves both the private-personal and seibert-brogrammers vault families.
+# The old seibert-family daemon on 18091 is gone; a 18091 default left the wrapper
+# answer-reach unwritten and every headless spawn refused `answer-path`.
+export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18090}"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 export ANTHROPIC_DEFAULT_FABLE_MODEL="deepseek-v4-flash-ultra[1m]"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="deepseek-v4-flash-max[1m]"
