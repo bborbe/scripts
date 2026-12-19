@@ -24,6 +24,8 @@ $CMD -o /tmp/pssh.log -l bborbe -t 300 -p 100 \
   -H nuke.hm.benjamin-borbe.de \
   -H rasp3.hm.benjamin-borbe.de \
   -H sun.hm.benjamin-borbe.de \
+  -H sun-k3s-master-0.hm.benjamin-borbe.de \
+  -H sun-k3s-worker-0.hm.benjamin-borbe.de \
   "sudo dpkg --configure -a && sudo apt-get update && sudo apt-get -y upgrade && sudo apt-get -y dist-upgrade && sudo apt-get -y autoremove && sudo apt-get clean"
 
 echo "run gcloud update"
