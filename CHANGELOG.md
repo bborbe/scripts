@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: `cc_hold_hand_resume` skips the `operator hand-resume` hold when `CC_SUPERVISOR_RESUME=1` is set in the pane — the supervisor's own resume (`/supervisor:restart`, `/supervisor:open` resume) sets it in the tab command, and the wrapper owns that session; without the skip, `close-worker` refused `held-session` on the session the restart had just created until `claude-wrapper session-holds release <id>` (measured 2026-12-20). `test-cc-hold.sh` covers both spellings. Task: 1ed729c1-fefc-41ce-a555-54c1941c0cc7
+
 ## v0.32.0
 
 - feat: `cc-* --resume <name|uuid>` (also `-r`, `--resume=`) attaches to the session when it is still running under dtach instead of starting a second `claude`, which Claude refuses with `is running in the background`; with no live session it resumes as before, and `--fork-session` always takes the create path. A session that already has a client attached prints one warning naming the client's tty and attaches a second view; an ambiguous target (two live sessions share the name) or a failed lookup stops the launch instead of starting a second `claude`. New `cc-sessions` lists the live dtach-held sessions (socket, session id, attached clients, name), `cc-sessions --find <name|uuid>` resolves one by session id, id prefix (8+ characters), registry name or `/rename` title, and `cc-sessions --attach <who> <launcher args>` is the single implementation both `cc-env.sh` and `cc-private-tunnel` call. Task: 121d9352-1a36-437d-a6c4-c99f595ae79b
