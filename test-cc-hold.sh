@@ -48,6 +48,7 @@ claude-wrapper() {
 # shellcheck source=cc-env.sh
 source "$here/cc-env.sh"
 cc_hold_hand_resume "\$@"
+printf '%s' "\${CC_SUPERVISOR_RESUME:-unset}" > "\$HOLD_OUT.env"
 EOF
 chmod +x "$scratch/probe.sh"
 
@@ -85,6 +86,7 @@ check "uuid resume with trailing args still holds once" \
 : > "$out"
 CC_SUPERVISOR_RESUME=1 HOLD_OUT="$out" bash "$scratch/probe.sh" --resume "$uuid"
 check "supervisor resume writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
+check "supervisor resume consumes the marker before the child" "$(cat "$out.env")" "unset"
 : > "$out"
 CC_SUPERVISOR_RESUME=1 HOLD_OUT="$out" bash "$scratch/probe.sh" --resume "$uuid" --continue
 check "supervisor resume with trailing args writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"

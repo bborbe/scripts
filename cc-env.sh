@@ -142,10 +142,15 @@ _cc_detach_gate "$@"
 # makes close-worker refuse `held-session` on the session the supervisor just
 # resumed (measured 2026-12-20: a restart left the resumed session held until
 # `claude-wrapper session-holds release`). A hand-resume carries no such mark.
+# The marker is CONSUMED here (unset) before the launcher execs claude: left in
+# the environment it would ride into the child and any nested cc-* launch,
+# silently suppressing the operator hold on a resume that is not the
+# supervisor's.
 cc_hold_hand_resume() {
 	local _cc_prev="" _cc_arg _cc_sid="" _cc_uuid
 	_cc_uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 	if [ "${CC_SUPERVISOR_RESUME:-}" = 1 ]; then
+		unset CC_SUPERVISOR_RESUME
 		return 0
 	fi
 	for _cc_arg in "$@"; do
