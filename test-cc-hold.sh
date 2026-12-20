@@ -2,8 +2,8 @@
 #
 # Tests for cc_hold_hand_resume in cc-env.sh: a hand-resume (`--resume <uuid>`)
 # marks the session held in claude-wrapper's session-holds store before exec,
-# a name resume and a plain launch do not, and a failing binary never blocks
-# the launch.
+# a name resume, a plain launch and a supervisor-driven resume
+# (CC_SUPERVISOR_RESUME=1) do not, and a failing binary never blocks the launch.
 #
 # Usage: bash test-cc-hold.sh   (exit 0 = all pass)
 #
@@ -48,6 +48,7 @@ claude-wrapper() {
 # shellcheck source=cc-env.sh
 source "$here/cc-env.sh"
 cc_hold_hand_resume "\$@"
+printf '%s' "\${CC_SUPERVISOR_RESUME:-unset}" > "\$HOLD_OUT.env"
 EOF
 chmod +x "$scratch/probe.sh"
 
@@ -78,6 +79,17 @@ check "plain launch writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
 run_probe --resume "$uuid" --continue
 check "uuid resume with trailing args still holds once" \
 	"$(wc -l < "$out" | tr -d ' ')" "1"
+
+# A supervisor-driven resume (`/supervisor:restart`, `/supervisor:open` resume)
+# sets CC_SUPERVISOR_RESUME=1 in the pane's launch command: the wrapper already
+# owns that session, so no operator hand-resume hold is written.
+: > "$out"
+CC_SUPERVISOR_RESUME=1 HOLD_OUT="$out" bash "$scratch/probe.sh" --resume "$uuid"
+check "supervisor resume writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
+check "supervisor resume consumes the marker before the child" "$(cat "$out.env")" "unset"
+: > "$out"
+CC_SUPERVISOR_RESUME=1 HOLD_OUT="$out" bash "$scratch/probe.sh" --resume "$uuid" --continue
+check "supervisor resume with trailing args writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
 
 # A failing claude-wrapper must never block the launch (fail-open).
 : > "$out"

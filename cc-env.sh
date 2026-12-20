@@ -134,9 +134,25 @@ _cc_detach_gate "$@"
 # `claude-wrapper session-holds release <uuid>` when the wrapper should own the
 # session again. A name resume (`--resume "Fleet Manager"`) carries no uuid and
 # is skipped; fail-open, so a missing binary or store never blocks the launch.
+#
+# CC_SUPERVISOR_RESUME=1 skips the hold: the supervisor's own resume
+# (`/supervisor:restart`, the `/supervisor:open` resume) sets it in the pane's
+# launch command (claude-supervisor `pkg/tab.go` BuildTabInner), and the wrapper
+# already owns that session — the ledger row is its. A hold there is wrong and
+# makes close-worker refuse `held-session` on the session the supervisor just
+# resumed (measured 2026-12-20: a restart left the resumed session held until
+# `claude-wrapper session-holds release`). A hand-resume carries no such mark.
+# The marker is CONSUMED here (unset) before the launcher execs claude: left in
+# the environment it would ride into the child and any nested cc-* launch,
+# silently suppressing the operator hold on a resume that is not the
+# supervisor's.
 cc_hold_hand_resume() {
 	local _cc_prev="" _cc_arg _cc_sid="" _cc_uuid
 	_cc_uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+	if [ "${CC_SUPERVISOR_RESUME:-}" = 1 ]; then
+		unset CC_SUPERVISOR_RESUME
+		return 0
+	fi
 	for _cc_arg in "$@"; do
 		case "$_cc_prev:$_cc_arg" in
 		--resume:*)
