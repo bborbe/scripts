@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: `cc-*` launchers default to `claude-opus-5-6[1m]` instead of `claude-opus-5-5[1m]`
+
 ## v0.32.1
 
 - fix: `cc_hold_hand_resume` skips the `operator hand-resume` hold when `CC_SUPERVISOR_RESUME=1` is set in the pane — the supervisor's own resume (`/supervisor:restart`, `/supervisor:open` resume) sets it in the tab command, and the wrapper owns that session; without the skip, `close-worker` refused `held-session` on the session the restart had just created until `claude-wrapper session-holds release <id>` (measured 2026-12-20). The marker is consumed (unset) in `cc_hold_hand_resume` so it never reaches the launched claude or a nested `cc-*` launch. `test-cc-hold.sh` covers both spellings and the consumption. Task: 1ed729c1-fefc-41ce-a555-54c1941c0cc7

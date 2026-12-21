@@ -36,13 +36,13 @@ _cc_caller_key="$(/opt/homebrew/bin/teamvault-cli --cache password nOep6w)"
 export ANTHROPIC_CUSTOM_HEADERS="x-api-key: $_cc_caller_key"
 unset _cc_caller_key
 # Drop inherited model overrides (a parent session launched on another backend exports these):
-# they would rewrite claude-opus-5-5 to that backend's model before the router sees it.
+# they would rewrite claude-opus-5-6 to that backend's model before the router sees it.
 unset ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL ANTHROPIC_DEFAULT_FABLE_MODEL
 # Scrub inherited Anthropic credentials: the caller key above is the only auth this session sends.
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 # Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
 export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
-export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
+export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 # Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
 # value after `:-` is this launcher's default.
 cc_model="${CC_MODEL:-${ANTHROPIC_MODEL}}"

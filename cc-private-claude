@@ -29,7 +29,7 @@ export TEAMVAULT_CONFIG="${TEAMVAULT_CONFIG_PERSONAL:-$HOME/.config/teamvault-cl
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 # Pin the private wrapper daemon (18090) explicitly — never a default, so an inherited 18091 from a seibert launcher cannot leak into this session.
 export SUPERVISOR_WRAPPER_URL=http://127.0.0.1:18090
-export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
+export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 # Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
 # value after `:-` is this launcher's default.
 cc_model="${CC_MODEL:-${ANTHROPIC_MODEL}}"
