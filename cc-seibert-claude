@@ -33,7 +33,7 @@ export MCP_REMOTE_CONFIG_DIR="$HOME/.mcp-seibert"
 # answer-reach unwritten and every headless spawn refused `answer-path`.
 export SUPERVISOR_WRAPPER_URL="${SUPERVISOR_WRAPPER_URL:-http://127.0.0.1:18090}"
 export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
-export ANTHROPIC_MODEL="claude-opus-5-5[1m]"
+export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 # Per-session overrides: callers (claude-wrapper, /supervisor:open, a shell) set CC_*; the
 # value after `:-` is this launcher's default.
 cc_model="${CC_MODEL:-${ANTHROPIC_MODEL}}"
