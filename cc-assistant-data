@@ -25,8 +25,8 @@ export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-medium}"
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}"
 
-VAULT="${OBSIDIAN_DATA_ASSISTANT:-$HOME/Documents/Assistant/Data}"
-VAULT_BROGRAMMERS="${OBSIDIAN_BROGRAMMERS:-$HOME/Documents/Obsidian/seibert-brogrammers}"
+VAULT="${OBSIDIAN_DATA_ASSISTANT:-$HOME/assistants/Data}"
+VAULT_BROGRAMMERS="${OBSIDIAN_BROGRAMMERS:-$HOME/vaults/seibert-brogrammers}"
 
 cd "$VAULT" || exit 1
 

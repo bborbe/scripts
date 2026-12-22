@@ -14,12 +14,12 @@
   hence EnvironmentVariables below.
 
   Install:
-    cp ~/Documents/workspaces/scripts/orbstack-nice.sh ~/.local/bin/orbstack-nice.sh
+    cp ~/code/scripts/orbstack-nice.sh ~/.local/bin/orbstack-nice.sh
     chmod +x ~/.local/bin/orbstack-nice.sh
-    cp ~/Documents/workspaces/scripts/com.github.bborbe.orbstack-nice.plist ~/Library/LaunchAgents/
+    cp ~/code/scripts/com.github.bborbe.orbstack-nice.plist ~/Library/LaunchAgents/
     launchctl load ~/Library/LaunchAgents/com.github.bborbe.orbstack-nice.plist
   Re-deploy after any script change:
-    cp ~/Documents/workspaces/scripts/orbstack-nice.sh ~/.local/bin/orbstack-nice.sh
+    cp ~/code/scripts/orbstack-nice.sh ~/.local/bin/orbstack-nice.sh
   Uninstall:
     launchctl unload ~/Library/LaunchAgents/com.github.bborbe.orbstack-nice.plist
     rm ~/Library/LaunchAgents/com.github.bborbe.orbstack-nice.plist

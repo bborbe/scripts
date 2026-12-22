@@ -47,9 +47,9 @@ export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-medium}"
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}"
 
-VAULT="${OBSIDIAN_PERSONAL_ASSISTANT:-$HOME/Documents/Assistant/Personal}"
-OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/Documents/Obsidian}"
-WORKSPACES_ROOT="${WORKSPACES_ROOT:-$HOME/Documents/workspaces}"
+VAULT="${OBSIDIAN_PERSONAL_ASSISTANT:-$HOME/assistants/Personal}"
+OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/vaults}"
+WORKSPACES_ROOT="${WORKSPACES_ROOT:-$HOME/code}"
 
 cd "$VAULT" || exit 1
 
