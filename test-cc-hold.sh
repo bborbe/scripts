@@ -80,6 +80,15 @@ run_probe --resume "$uuid" --continue
 check "uuid resume with trailing args still holds once" \
 	"$(wc -l < "$out" | tr -d ' ')" "1"
 
+# A fork opens a copy under a new id: the original is not taken over, so it must
+# not be held — wherever the flag stands.
+run_probe --resume "$uuid" --fork-session
+check "fork after the id writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
+run_probe --fork-session --resume "$uuid"
+check "fork before the id writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
+run_probe "--resume=$uuid" --fork-session
+check "fork with equals spelling writes no hold" "$(wc -l < "$out" | tr -d ' ')" "0"
+
 # A supervisor-driven resume (`/supervisor:restart`, `/supervisor:open` resume)
 # sets CC_SUPERVISOR_RESUME=1 in the pane's launch command: the wrapper already
 # owns that session, so no operator hand-resume hold is written.
