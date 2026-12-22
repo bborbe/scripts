@@ -82,7 +82,7 @@ CALLBACK_URL="${SUPERVISOR_A2A_K8S_CALLBACK_URL:-http://a2a-push-relay.agent.svc
 
 # ⚠️ RESOLVE THE ROUTER FROM THE INSTALLED PLUGIN, NOT FROM A WORKING CHECKOUT. The supervisor's
 # own server may run from a dev checkout that is dozens of commits behind — measured 2026-11-05:
-# `~/Documents/workspaces/claude-supervisor` sat 77 commits back and its
+# `~/code/claude-supervisor` sat 77 commits back and its
 # `server/a2a-push-router.mjs` had no tunnel mode at all. That checkout is not what this script
 # runs, but picking a router path by habit is how it becomes so. The newest installed plugin
 # version that actually CARRIES tunnel mode wins; the marketplace clone is the fallback.

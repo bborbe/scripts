@@ -10,9 +10,9 @@
   copy to /usr/local/bin and re-copy it whenever the repo source changes.
 
   Install:
-    sudo cp ~/Documents/workspaces/scripts/quant-route /usr/local/bin/quant-route
+    sudo cp ~/code/scripts/quant-route /usr/local/bin/quant-route
     sudo chmod +x /usr/local/bin/quant-route
-    sudo cp ~/Documents/workspaces/scripts/de.benjamin-borbe.quant-route.plist /Library/LaunchDaemons/
+    sudo cp ~/code/scripts/de.benjamin-borbe.quant-route.plist /Library/LaunchDaemons/
     sudo chown root:wheel /Library/LaunchDaemons/de.benjamin-borbe.quant-route.plist
     sudo launchctl load -w /Library/LaunchDaemons/de.benjamin-borbe.quant-route.plist
   Uninstall:

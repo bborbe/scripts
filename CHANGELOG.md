@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: point launchers, cron scripts and install comments at the new folders (`~/Documents/workspaces` → `~/code`, `~/Documents/Obsidian` → `~/vaults`, `~/Documents/Assistant` → `~/assistants`), so nothing in this repo depends on the compatibility symlinks
+
 ## v0.33.0
 
 - feat: `cc-*` launchers default to `claude-opus-5-6[1m]` instead of `claude-opus-5-5[1m]`

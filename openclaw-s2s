@@ -24,7 +24,7 @@
 
 set -euo pipefail
 
-S2S_DIR="${S2S_DIR:-$HOME/Documents/workspaces/speech-to-speech}"
+S2S_DIR="${S2S_DIR:-$HOME/code/speech-to-speech}"
 S2S_PORT="${S2S_PORT:-8768}"
 TEAMVAULT_SEIBERT_CONFIG="${TEAMVAULT_SEIBERT_CONFIG:-$HOME/.config/teamvault-cli/seibert.json}"
 VLLM_KEY_ID="${VLLM_KEY_ID:-0DaxOm}"

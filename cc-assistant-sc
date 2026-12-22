@@ -33,7 +33,7 @@ export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
 export EFFORT_LEVEL="${EFFORT_LEVEL:-high}" # low, medium, high, xhigh
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}" # acceptEdits, auto
 
-VAULT="${OBSIDIAN_STARCITIZEN:-$HOME/Documents/Obsidian/private-starcitizen}"
+VAULT="${OBSIDIAN_STARCITIZEN:-$HOME/vaults/private-starcitizen}"
 
 cd "$VAULT" || exit 1
 

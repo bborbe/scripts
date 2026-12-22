@@ -27,7 +27,7 @@ for dir in \
 	/opt/homebrew/sbin \
 	/opt/homebrew/bin \
 	"$HOME/.bun/bin" \
-	"$HOME/Documents/workspaces/go/bin" \
+	"$HOME/code/go/bin" \
 	"$CC_SCRIPTS_DIR" \
 	"$HOME/.local/bin"; do
 	case ":$PATH:" in

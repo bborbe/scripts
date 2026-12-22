@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Add a line to .gitignore in every dark-factory project under ~/Documents/workspaces.
+# Add a line to .gitignore in every dark-factory project under ~/code.
 # Usage: gitignore-add-exclude.sh <entry>
 #   gitignore-add-exclude.sh '/.dark-factory.log'
 
@@ -11,7 +11,7 @@ if [[ $# -lt 1 ]]; then
 fi
 
 ENTRY="$1"
-WORKSPACES="${HOME}/Documents/workspaces"
+WORKSPACES="${HOME}/code"
 added=0
 skipped=0
 no_gitignore=0

@@ -7,7 +7,7 @@
 # github.com/bborbe/claude-code-router for config + provider list.
 #
 # Override paths via env (set in ~/.zshrc / direnv per machine):
-#   OBSIDIAN_VAULT       — session cwd vault, holds the project .claude (default: $HOME/Documents/Obsidian/seibert-personal)
+#   OBSIDIAN_VAULT       — session cwd vault, holds the project .claude (default: $HOME/vaults/seibert-personal)
 #   OBSIDIAN_ROOT        — Obsidian parent for --add-dir
 #   WORKSPACES_ROOT      — Code workspaces parent for --add-dir
 #   CLAUDE_CODE_ROUTER_URL — router URL (default: http://127.0.0.1:8788)
@@ -48,9 +48,9 @@ cc_permission_mode="${CC_PERMISSION_MODE:-auto}" # acceptEdits, auto
 # no longer read, only scrubbed, so a value inherited from an older launcher cannot reach a child.
 unset CC_MODEL CC_EFFORT CC_PERMISSION_MODE EFFORT_LEVEL PERMISSION_MODE
 
-OBSIDIAN_VAULT="${OBSIDIAN_VAULT:-$HOME/Documents/Obsidian/seibert-personal}"
-OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/Documents/Obsidian}"
-WORKSPACES_ROOT="${WORKSPACES_ROOT:-$HOME/Documents/workspaces}"
+OBSIDIAN_VAULT="${OBSIDIAN_VAULT:-$HOME/vaults/seibert-personal}"
+OBSIDIAN_ROOT="${OBSIDIAN_ROOT:-$HOME/vaults}"
+WORKSPACES_ROOT="${WORKSPACES_ROOT:-$HOME/code}"
 
 cd "$OBSIDIAN_VAULT" || exit 1
 

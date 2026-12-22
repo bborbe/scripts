@@ -27,7 +27,7 @@ export ANTHROPIC_MODEL="claude-opus-5-6[1m]"
 export EFFORT_LEVEL="${EFFORT_LEVEL:-high}"
 export PERMISSION_MODE="${PERMISSION_MODE:-auto}"
 
-VAULT="${OBSIDIAN_BOSS:-$HOME/Documents/Obsidian/private-boss}"
+VAULT="${OBSIDIAN_BOSS:-$HOME/vaults/private-boss}"
 
 cd "$VAULT" || exit 1
 
