@@ -146,12 +146,56 @@ if [ "$have_pty" = yes ]; then
 	unset STUB_OUT
 	check "CC_DETACH=0 does not re-exec dtach" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
 
-	# CC_DETACHED set (already inside dtach): no nesting
-	rm -f "$scratch/stub.out"
-	export STUB_OUT="$scratch/stub.out"
-	run_pty "bash '$scratch/source-probe.sh' '$here' 1 '' set"
-	unset STUB_OUT
-	check "CC_DETACHED set does not nest" "$([ -e "$scratch/stub.out" ] && echo called || echo skipped)" "skipped"
+	# The marker counts only below a real dtach process. `ps` is stubbed so the
+	# result does not depend on whether this test itself runs inside dtach.
+	stub_ps() { # stub_ps <ancestor comm, or "fail" for an unreadable ps>
+		mkdir -p "$scratch/ps"
+		cat > "$scratch/ps/ps" <<EOF
+#!/usr/bin/env bash
+[ "$1" != fail ] || exit 1
+/bin/ps -axo pid=,comm= | awk '{print \$1, 999999, "bash"}'
+echo "999999 1 $1"
+EOF
+		chmod +x "$scratch/ps/ps"
+	}
+	marker_probe() { # marker_probe <ancestor comm|fail> [<marker value>]
+		stub_ps "$1"
+		bash -c '
+			# shellcheck disable=SC1091
+			source "$1/cc-dtach.sh"
+			PATH="$2:$PATH"
+			export CC_DETACHED="$3"
+			cc_in_dtach && echo inside || echo outside
+		' _ "$here" "$scratch/ps" "${2-1}"
+	}
+	check "marker below dtach is inside" "$(marker_probe /opt/homebrew/bin/dtach)" "inside"
+	check "marker inherited without dtach is outside" "$(marker_probe /Applications/WezTerm.app/Contents/MacOS/wezterm-gui)" "outside"
+	check "no marker is outside" "$(marker_probe dtach "")" "outside"
+	check "unreadable process table believes the marker" "$(marker_probe fail)" "inside"
+
+	# The gate itself: an inherited marker with no dtach above still re-execs.
+	cat > "$scratch/inherited-probe.sh" <<'EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+CC_DETACH=0
+# shellcheck disable=SC1091
+source "$1/cc-env.sh"
+export CC_DETACH=1 CC_DETACHED=1
+PATH="$2:$3:$PATH"
+export PATH
+_cc_detach_gate
+echo AFTER
+EOF
+	inherited_gate() { # inherited_gate <ancestor comm>
+		stub_ps "$1"
+		rm -f "$scratch/stub.out"
+		export STUB_OUT="$scratch/stub.out"
+		run_pty "bash '$scratch/inherited-probe.sh' '$here' '$stub' '$scratch/ps'"
+		unset STUB_OUT
+		[ -e "$scratch/stub.out" ] && echo called || echo skipped
+	}
+	check "gate re-execs on an inherited marker" "$(inherited_gate wezterm-gui)" "called"
+	check "gate does not nest below dtach" "$(inherited_gate dtach)" "skipped"
 
 	# --- the gate hands the resume decision to cc-sessions --attach ----------
 

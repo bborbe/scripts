@@ -48,7 +48,9 @@ set -euo pipefail
 # instead of starting a second wrapper: `cc-sessions --attach` exits 0 after
 # attaching, 1 when nothing live matches (create below), anything else stops
 # the launch (same rule as cc-env.sh's gate).
-if [ -z "${CC_DETACHED:-}" ] && [ "${CC_DETACH:-1}" = 1 ] && command -v dtach >/dev/null 2>&1 && [ -t 0 ]; then
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/cc-dtach.sh"
+if ! cc_in_dtach && [ "${CC_DETACH:-1}" = 1 ] && command -v dtach >/dev/null 2>&1 && [ -t 0 ]; then
 	_cc_rc=0
 	"${CC_SESSIONS_BIN:-$(dirname "${BASH_SOURCE[0]}")/cc-sessions}" --attach "$(basename "$0")" "$@" || _cc_rc=$?
 	case "$_cc_rc" in

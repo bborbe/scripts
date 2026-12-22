@@ -91,8 +91,9 @@ unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 # PTY: it does no terminal emulation, so mouse selection, Cmd+C/Cmd+V,
 # Shift+Enter, hyperlinks and scrollback behave exactly like plain Claude Code.
 # Sourced by a launcher, so "$0" is the launcher path and "$@" its arguments.
-# `CC_DETACHED` set means we are already inside a dtach session — never nest
-# (dtach sets no env var of its own, so the gate passes the marker in). Default
+# `CC_DETACHED` set and a dtach process above us means we are already inside a
+# dtach session — never nest (dtach sets no env var of its own, so the gate
+# passes the marker in; cc-dtach.sh says why the marker alone is not enough). Default
 # on; set CC_DETACH=0 to opt out. Skipped when dtach is not installed or stdin
 # is not a TTY (a headless spawn stays outside dtach).
 # dtach executes the command directly (no shell), so arguments pass through
@@ -107,8 +108,10 @@ unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 # attach to — create below. Any other status (ambiguous name, failed lookup,
 # failed attach) stops the launch: starting a second claude on a session that
 # may be live is what this gate exists to prevent.
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/cc-dtach.sh"
 _cc_detach_gate() {
-	[ -z "${CC_DETACHED:-}" ] || return 0
+	! cc_in_dtach || return 0
 	[ "${CC_DETACH:-1}" = 1 ] || return 0
 	command -v dtach >/dev/null 2>&1 || return 0
 	[ -t 0 ] || return 0
