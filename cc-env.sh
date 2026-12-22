@@ -138,6 +138,10 @@ _cc_detach_gate "$@"
 # session again. A name resume (`--resume "Fleet Manager"`) carries no uuid and
 # is skipped; fail-open, so a missing binary or store never blocks the launch.
 #
+# `--fork-session` skips the hold too: the launch opens a copy under a new
+# session id and never takes over the named session, so holding that one would
+# only lock the wrapper out of a session nobody resumed.
+#
 # CC_SUPERVISOR_RESUME=1 skips the hold: the supervisor's own resume
 # (`/supervisor:restart`, the `/supervisor:open` resume) sets it in the pane's
 # launch command (claude-supervisor `pkg/tab.go` BuildTabInner), and the wrapper
@@ -157,6 +161,7 @@ cc_hold_hand_resume() {
 		return 0
 	fi
 	for _cc_arg in "$@"; do
+		[ "$_cc_arg" != --fork-session ] || return 0
 		case "$_cc_prev:$_cc_arg" in
 		--resume:*)
 			if [[ "$_cc_arg" =~ $_cc_uuid ]]; then

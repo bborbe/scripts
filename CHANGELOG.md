@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: `cc_hold_hand_resume` writes no `operator hand-resume` hold when the launch carries `--fork-session` — a fork opens a copy under a new session id, so the hold only locked claude-wrapper out of the original session
+
 ## v0.33.2
 
 - fix: the dtach gate in `cc-env.sh` and `cc-private-tunnel` trusts `CC_DETACHED` only when a dtach process is really above the launcher (`cc-dtach.sh`) — a WezTerm started from inside a session handed the marker to every tab, so 16 of 19 sessions ran without dtach and closing their tab ended them (measured 2026-12-22)
