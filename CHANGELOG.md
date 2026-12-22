@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 - fix: `cc_hold_hand_resume` writes no `operator hand-resume` hold when the launch carries `--fork-session` — a fork opens a copy under a new session id, so the hold only locked claude-wrapper out of the original session
+- fix: `cc-* --resume` of a session that already has a terminal attached is refused (`cc-sessions --attach` exit 5) instead of opening a second view — the message names the terminal and prints the `--fork-session` and `dtach -a` commands; a live session with no terminal still reattaches
 
 ## v0.33.2
 

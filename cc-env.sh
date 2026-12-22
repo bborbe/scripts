@@ -103,10 +103,10 @@ unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 # session that is still running under dtach attaches to it instead of starting
 # a second claude, which Claude refuses ("is running in the background").
 # `cc-sessions --attach` owns that decision (target parsing, lookup, the
-# already-attached warning) so cc-private-tunnel shares it; its exit status
+# already-attached refusal) so cc-private-tunnel shares it; its exit status
 # says what happened: 0 attached and that view has ended, 1 nothing live to
-# attach to — create below. Any other status (ambiguous name, failed lookup,
-# failed attach) stops the launch: starting a second claude on a session that
+# attach to — create below. Any other status (already attached, ambiguous
+# name, failed lookup, failed attach) stops the launch: starting a second claude on a session that
 # may be live is what this gate exists to prevent.
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/cc-dtach.sh"

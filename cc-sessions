@@ -17,9 +17,9 @@
 # target out of them (`--resume <t>`, `-r <t>`, `--resume=<t>`; `--fork-session`
 # asks for a copy and yields none) and attaches to that session when it is
 # still running under dtach, so the launcher does not start a second claude on
-# it. A session that already has a client attached gets a warning and a second
-# view — dtach mirrors clients, and refusing would block the recovery of a
-# session a dead tab still holds.
+# it. A session that already has a client attached is refused: the message names
+# the terminal and gives the two ways on — `--fork-session` for a copy, or the
+# `dtach -a` command, which still recovers a session a dead tab holds.
 #
 # Exit status, the same for --find and --attach:
 #   0  found (--find) / attached, and that view has ended (--attach)
@@ -27,6 +27,7 @@
 #   2  usage error or jq missing
 #   3  the target matches more than one live session
 #   4  the session was found but dtach could not attach to its socket
+#   5  the session already has a client attached (--attach only)
 #
 # A session is "dtach-held" when a process with an entry in Claude's session
 # registry (one <pid>.json per live session, see CC_SESSIONS_DIR below) has a
@@ -265,7 +266,10 @@ fi
 
 IFS=$'\t' read -r sock attached ttys sid name <<< "${rows[0]}"
 if [ "$attached" -gt 0 ]; then
-	echo "$who: session \"$name\" ($sid) is already attached on $ttys — attaching a second view" >&2
+	echo "$who: session \"$name\" ($sid) is already attached on $ttys" >&2
+	echo "  copy it under a new id: $who --resume $sid --fork-session" >&2
+	echo "  open a second view:     dtach -a $sock -r ctrl_l" >&2
+	exit 5
 fi
 # ctrl_l, not winch: Claude Code repaints on SIGWINCH only when the window size
 # changed, so a reattach from a same-sized window would show a blank screen.

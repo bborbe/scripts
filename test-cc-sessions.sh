@@ -158,16 +158,19 @@ attach() { # attach <launcher args...> — fills dtach.out and attach.err, print
 dtach_args() { tr '\n' ' ' < "$scratch/dtach.out" 2>/dev/null | sed 's/ $//'; }
 dtach_called() { [ -e "$scratch/dtach.out" ] && echo called || echo skipped; }
 
-check "--resume <title> of a live session exits 0" "$(attach --resume "renamed one" -n x)" "0"
-check "it attaches to the session's socket with a forced repaint" "$(dtach_args)" "-a /tmp/d/cc-90.sock -r ctrl_l"
-check "a session with clients warns in the launcher's name" "$(grep -c '^cc-private: session "renamed one" (aaaaaaaa-1111-4111-8111-111111111111) is already attached on ' "$scratch/attach.err")" "1"
+check "--resume <title> of an attached session is refused" "$(attach --resume "renamed one" -n x; printf ' %s' "$(dtach_called)")" "5 skipped"
+check "the refusal names the session and launcher" "$(grep -c '^cc-private: session "renamed one" (aaaaaaaa-1111-4111-8111-111111111111) is already attached on ' "$scratch/attach.err")" "1"
+check "the refusal offers the fork" "$(grep -cF "cc-private --resume $sid_a --fork-session" "$scratch/attach.err")" "1"
+check "the refusal offers the second view" "$(grep -cF 'dtach -a /tmp/d/cc-90.sock -r ctrl_l' "$scratch/attach.err")" "1"
+check "--resume=<id prefix> of an attached session is refused" "$(attach --resume=aaaaaaaa; printf ' %s' "$(dtach_called)")" "5 skipped"
+check "-r <name> of an attached session is refused" "$(attach -r alpha; printf ' %s' "$(dtach_called)")" "5 skipped"
 
 check "--resume <id> of an unattached session exits 0" "$(attach --resume "$sid_b")" "0"
-check "it attaches to that socket" "$(dtach_args)" "-a /tmp/d/cc-200.sock -r ctrl_l"
+check "it attaches to that socket with a forced repaint" "$(dtach_args)" "-a /tmp/d/cc-200.sock -r ctrl_l"
 check "an unattached session attaches without a warning" "$(grep -c 'already attached' "$scratch/attach.err" || true)" "0"
 
-check "--resume=<id prefix> attaches" "$(attach --resume=aaaaaaaa; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-90.sock -r ctrl_l"
-check "-r <name> attaches" "$(attach -r alpha; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-90.sock -r ctrl_l"
+check "--resume=<id prefix> attaches" "$(attach "--resume=${sid_b:0:8}"; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-200.sock -r ctrl_l"
+check "-r <name> attaches" "$(attach -r 'say "hi" twice'; printf ' %s' "$(dtach_args)")" "0 -a /tmp/d/cc-200.sock -r ctrl_l"
 
 check "--fork-session asks for a copy: nothing to attach" "$(attach --resume alpha --fork-session; printf ' %s' "$(dtach_called)")" "1 skipped"
 check "a launch without --resume has nothing to attach" "$(attach -n "some title" '/color cyan'; printf ' %s' "$(dtach_called)")" "1 skipped"
@@ -177,8 +180,8 @@ check "an ambiguous --resume exits 3 without attaching" "$(attach --resume beta;
 check "the ambiguity is explained" "$(grep -c '"beta" matches 2 live sessions' "$scratch/attach.err")" "1"
 
 export DTACH_RC=1
-check "a failed attach exits 4, not 1" "$(attach --resume alpha)" "4"
-check "a failed attach names the socket" "$(grep -c '^cc-private: could not attach to /tmp/d/cc-90.sock$' "$scratch/attach.err")" "1"
+check "a failed attach exits 4, not 1" "$(attach --resume "$sid_b")" "4"
+check "a failed attach names the socket" "$(grep -c '^cc-private: could not attach to /tmp/d/cc-200.sock$' "$scratch/attach.err")" "1"
 unset DTACH_RC
 
 check "--attach without a launcher name is a usage error" "$(run --attach | tail -1)" "rc=2"
