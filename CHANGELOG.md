@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- fix: `cc-env.sh` unsets `SUPERVISOR_A2A_TOKEN_OCTOPUS_DEV` and `SUPERVISOR_A2A_TOKEN_DOCKER` before a launcher execs claude — the claude-wrapper daemon keeps its own copies for its A2A controller calls, but no session or helper it starts carries them
+- fix: `cc-env.sh` and the two `acp-*` launchers unset `SUPERVISOR_A2A_TOKEN_OCTOPUS_DEV` and `SUPERVISOR_A2A_TOKEN_DOCKER` before a launcher execs claude — the claude-wrapper daemon keeps its own copies for its A2A controller calls, but no session or helper it starts carries them
 
 ## v0.33.3
 

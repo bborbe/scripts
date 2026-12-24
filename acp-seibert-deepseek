@@ -32,6 +32,11 @@ export CLAUDE_CODE_AUTO_COMPACT_WINDOW=900000
 # rejects the deepseek model IDs; use the installed CLI instead.
 export CLAUDE_CODE_EXECUTABLE="${CLAUDE_CODE_EXECUTABLE:-$HOME/.local/bin/claude}"
 
+# A session never calls the A2A controllers; the claude-wrapper daemon keeps its
+# own copies of SUPERVISOR_A2A_TOKEN_<CLUSTER>. Strip the two names before the
+# adapter execs claude, as cc-env.sh does for the cc-* launchers.
+unset SUPERVISOR_A2A_TOKEN_OCTOPUS_DEV SUPERVISOR_A2A_TOKEN_DOCKER
+
 ADAPTER="${CLAUDE_AGENT_ACP_ADAPTER:-/Users/bborbe/.openclaw/extensions/acpx/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js}"
 
 exec node "$ADAPTER" "$@"

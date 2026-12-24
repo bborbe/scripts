@@ -56,5 +56,22 @@ check "DOCKER is unset in the launcher environment" "$docker" "unset"
 check "another token name passes through untouched" "$sun" "dummy-sun"
 check "the launcher still has a PATH" "$path_state" "set"
 
+# Every launcher that can start a claude session must strip the two names: the
+# cc-* launchers via cc-env.sh, the launchers that do not source it with their
+# own unset line.
+for launcher in "$here"/cc-* "$here"/acp-*; do
+	[ -f "$launcher" ] || continue
+	name="$(basename "$launcher")"
+	[ "$name" = "cc-env.sh" ] && continue
+	if grep -q 'cc-env.sh' "$launcher" ||
+		grep -q 'unset SUPERVISOR_A2A_TOKEN_OCTOPUS_DEV SUPERVISOR_A2A_TOKEN_DOCKER' "$launcher"; then
+		pass=$((pass + 1))
+		printf '  ok   %s strips the token names\n' "$name"
+	else
+		fail=$((fail + 1))
+		printf '  FAIL %s does not strip the token names\n' "$name"
+	fi
+done
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
