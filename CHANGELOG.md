@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.33.4
 
 - fix: `cc-env.sh` and the two `acp-*` launchers unset every `SUPERVISOR_A2A_TOKEN_*` key before a launcher execs claude — the claude-wrapper daemon keeps its own copies for its A2A controller calls, but no session or helper it starts carries them
 
