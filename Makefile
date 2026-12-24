@@ -6,6 +6,7 @@ check:
 	bash test-cc-detach.sh
 	bash test-cc-sessions.sh
 	bash test-cc-hold.sh
+	bash test-cc-env-tokens.sh
 
 precommit: check
 

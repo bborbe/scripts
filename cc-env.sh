@@ -86,6 +86,14 @@ PATH="$_cc_kept_joined"
 export PATH
 unset _cc_path_dirs _cc_kept _cc_kept_joined _cc_dir
 
+# A session never calls the A2A controllers; the claude-wrapper daemon does, and
+# it resolves SUPERVISOR_A2A_TOKEN_<CLUSTER> from TeamVault into its own
+# environment. A launcher started from inside a session (or from a terminal that
+# inherited the daemon's environment) would otherwise pass the names to claude
+# and every helper it starts. Only the names are unset here — the daemon keeps
+# its own copy. Placed before the dtach gate so the re-exec inherits the strip.
+unset SUPERVISOR_A2A_TOKEN_OCTOPUS_DEV SUPERVISOR_A2A_TOKEN_DOCKER
+
 # CC_DETACH — run the launcher under dtach so it survives the terminal GUI's
 # death and can be reattached from Ghostty or WezTerm. dtach only holds the
 # PTY: it does no terminal emulation, so mouse selection, Cmd+C/Cmd+V,
