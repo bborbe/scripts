@@ -7,6 +7,7 @@ check:
 	bash test-cc-sessions.sh
 	bash test-cc-hold.sh
 	bash test-cc-env-tokens.sh
+	bash test-cc-teamvault-cli.sh
 
 precommit: check
 

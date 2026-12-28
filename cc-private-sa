@@ -31,7 +31,11 @@ export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 # the header the router key-routes on. The router pins this session to its seibert-vllm-sa
 # provider: a pool of four llm-proxy service-account keys (TeamVault vllm - a..d, 8 slots each),
 # so every model this session requests goes there. Key lives in the personal TeamVault.
-_cc_caller_key="$(TEAMVAULT_CONFIG="${TEAMVAULT_CONFIG_PERSONAL:-$HOME/.config/teamvault-cli/config.json}" /opt/homebrew/bin/teamvault-cli --cache password lO4Vdq)"
+command -v teamvault-cli >/dev/null 2>&1 || {
+  echo "cc-private-sa: teamvault-cli not on PATH — cannot resolve the router caller key" >&2
+  exit 1
+}
+_cc_caller_key="$(TEAMVAULT_CONFIG="${TEAMVAULT_CONFIG_PERSONAL:-$HOME/.config/teamvault-cli/config.json}" teamvault-cli --cache password lO4Vdq)"
 [ -n "$_cc_caller_key" ] || { echo "ERROR: no router caller key from teamvault" >&2; exit 1; }
 export ANTHROPIC_CUSTOM_HEADERS="x-api-key: $_cc_caller_key"
 unset _cc_caller_key
