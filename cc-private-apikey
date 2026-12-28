@@ -31,7 +31,11 @@ export ANTHROPIC_BASE_URL="${CLAUDE_CODE_ROUTER_URL:-http://127.0.0.1:8788}"
 # the header the router key-routes on. Claude Code does not send ANTHROPIC_API_KEY as x-api-key
 # (it uses the OAuth bearer), so the header is added explicitly. The router pins this session
 # to its anthropic-apikey provider, which swaps in the real API key outbound.
-_cc_caller_key="$(/opt/homebrew/bin/teamvault-cli --cache password nOep6w)"
+command -v teamvault-cli >/dev/null 2>&1 || {
+  echo "cc-private-apikey: teamvault-cli not on PATH — cannot resolve the router caller key" >&2
+  exit 1
+}
+_cc_caller_key="$(teamvault-cli --cache password nOep6w)"
 [ -n "$_cc_caller_key" ] || { echo "ERROR: no router caller key from teamvault" >&2; exit 1; }
 export ANTHROPIC_CUSTOM_HEADERS="x-api-key: $_cc_caller_key"
 unset _cc_caller_key
